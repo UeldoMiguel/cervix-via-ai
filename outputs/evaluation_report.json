@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-09-13T02:10:12.768636+00:00",
+  "level_1_machine_learning": {
+    "source": "ai\\evaluation\\baseline_2026-09-07_1939\\evaluation_metrics.json",
+    "checkpoint": "best_model_2026-09-07_1939",
+    "split": "test (case level, n=30)",
+    "roc_auc": 0.861244019138756,
+    "average_precision": 0.8350490638040045,
+    "brier_score": 0.18109934551329063,
+    "note": "Sensitivity/specificity at the checkpoint's own saved threshold (0.44) are NOT the operating point this system uses \u2014 see threshold_retuning.md. This system uses threshold=0.38, giving test sensitivity 0.909 / specificity 0.579 (see docs/model-card.md)."
+  },
+  "level_2_software_api": {
+    "health_check_ok": true,
+    "n_predict_calls": 12,
+    "latency_seconds": {
+      "mean": 0.298,
+      "median": 0.272,
+      "min": 0.244,
+      "max": 0.564,
+      "stdev": 0.085
+    },
+    "labels_observed": [
+      "high_grade_or_cancer",
+      "negative_or_low_grade"
+    ],
+    "error_paths": {
+      "unknown_image_id_status": 422,
+      "unknown_exam_id_status": 404,
+      "unknown_patient_id_status": 404
+    },
+    "fhir_generation_success_rate": "12/12",
+    "exam_ids_created_this_run": [
+      "7f049c2d-4c39-4971-8fcf-4aaf22d9610a",
+      "d42e5393-76de-4c13-ab89-9f996445259c",
+      "85852ac0-6de8-4387-850d-f6fb8e779204",
+      "810259bd-af03-46cd-a236-915682662e28",
+      "b136f377-9130-4628-80cd-2bd3325be124",
+      "db9592c1-06da-490e-b200-b6b3bae7204b",
+      "936743cd-a98b-4b4b-a435-3c0f6910bafe",
+      "23b627f2-7044-45e2-ba0a-09b73ac030ae",
+      "c7950356-c398-442e-8608-6bb11ec8c9b8",
+      "500d18eb-3911-421d-8054-fac4ff934188",
+      "597898e2-0220-4efe-8a4a-111a59066c93",
+      "a166e9e4-a59b-4386-aa12-485235fb92de"
+    ]
+  },
+  "level_3_healthcare_workflow": {
+    "traceable_exam_to_device_and_fhir": true,
+    "explainability_available_for_this_exam": true,
+    "non_diagnostic_framing_consistent": true,
+    "disclaimer_present_in": {
+      "predict_response": true,
+      "diagnostic_report_conclusion": true
+    }
+  }
+}

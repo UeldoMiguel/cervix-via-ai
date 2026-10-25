@@ -1,0 +1,41 @@
+# Set needed to run app/inference (checkpoint loading, ROI crop,
+# classification, Grad-CAM++), its smoke test, and the app/api FastAPI
+# service. Versions below are what this session verified working on this
+# machine (Python 3.14, CUDA 12.8) — pin exactly for the course submission's
+# reproducibility, relax the CUDA suffix if a teammate's machine has no
+# NVIDIA GPU (CPU-only wheels work, just slower; app/paths.py's device
+# selection already falls back to CPU).
+#
+# The dashboard (NiceGUI) and FHIR (fhir.resources) dependencies come in
+# later phases (§23 items 5-6 of the project plan) — added to a full
+# requirements.txt then, not here.
+
+torch==2.11.0
+torchvision==0.26.0
+opencv-python==4.13.0.*
+pillow==12.3.0
+numpy==2.4.4
+pandas==3.0.2
+scikit-learn==1.8.0
+tqdm==4.67.3
+grad-cam
+scipy
+matplotlib==3.10.8  # imported directly by ai/vendor/cervix_xai/viz.py (XAI panel); was only a transitive dependency of grad-cam
+scikit-image  # optional: Integrated Gradients superpixels (ai/vendor/cervix_xai/attribution.py imports it lazily)
+
+# API layer (§23 item 3)
+fastapi==0.138.1
+uvicorn==0.49.0
+pydantic==2.12.5
+pydicom==3.0.2  # app/dicom_convert.py — GET /dicom/{image_id}: real JPEG->DICOM
+                # conversion, called by both the FHIR Media resource and the
+                # DICOM Conversion dashboard page
+
+# Device simulator (§23 item 6) — the only new dependency it needs is an
+# HTTP client to talk to the API.
+requests==2.33.1
+
+# Clinical dashboard (§23 item 7)
+nicegui==3.13.0
+pywebview  # native desktop window mode; browser mode (APP_NATIVE=0) works without it
+plotly  # ui.plotly charts on the Overview page
