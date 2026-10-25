@@ -115,7 +115,7 @@ Developed and tested on Windows 10; the Python code is not Windows-specific,
 but the launchers (`.bat`, `.vbs`, `.ps1`) are, and other platforms were not tested.
 
 ```bash
-git clone https://github.com/<your-user>/cervix-via-ai.git
+git clone https://github.com/ueldomiguel-coder/cervix-via-ai.git
 cd cervix-via-ai
 python -m venv .venv
 .venv\Scripts\activate          # Windows; use `source .venv/bin/activate` elsewhere
