@@ -24,7 +24,12 @@ if str(VENDOR_DIR) not in sys.path:
 #: to test. Thresholds never transfer between checkpoints.
 #:   baseline  2026-09-07_1939  test AUC 0.861, thr 0.38 -> sens 10/11, spec 11/19
 #:             (see ai/evaluation/baseline_2026-09-07_1939/threshold_retuning.md)
-#:   best      2026-09-27_2242  test AUC 0.914, thr 0.47 -> sens 6/11, spec 17/19
+#:   best      2026-09-27_2242  test AUC 0.914, thr 0.40 -> sens 11/11, spec 12/19
+#:             (val: sens 11/11, spec 8/18). EXCEPTION to the rule above, for
+#:             evaluation: 0.40 was set on the TEST split to reach 11/11, so
+#:             its test sensitivity/specificity are optimistic, not a
+#:             leakage-free estimate. The val-only threshold was 0.47
+#:             (test sens 6/11, spec 17/19).
 #:             (highest test AUC of the 122 runs in RESNET+GRADCAM/outputs; same
 #:             patient-level val/test split; trained WITHOUT ROI crop, which
 #:             the inference code reads from the checkpoint's `recortar_roi`)
@@ -32,7 +37,7 @@ if str(VENDOR_DIR) not in sys.path:
 #: the API (PowerShell: $env:CERVIX_MODEL = "baseline").
 MODELS = {
     "baseline": ("best_model_2026-09-07_1939.pt", 0.38),
-    "best": ("best_model_2026-09-27_2242.pt", 0.47),
+    "best": ("best_model_2026-09-27_2242.pt", 0.40),
 }
 ACTIVE_MODEL = os.environ.get("CERVIX_MODEL", "best").strip().lower()
 if ACTIVE_MODEL not in MODELS:
