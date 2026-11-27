@@ -1,4 +1,39 @@
-# Frozen demo image set
+# Frozen demo image sets
+
+The demo set follows the active model (`CERVIX_MODEL` in `app/paths.py`):
+the `best` model (default) uses the set below; the `baseline` model uses the
+original set further down, unchanged. Both sets stay on disk and both are
+served by the API, so exams recorded with either set keep their images in
+Examination History after a switch.
+
+## Set for the `best` model (2026-09-27_2242, threshold 0.40, no ROI crop)
+
+**For evaluation, chosen for optimized results:** all 12 come from that
+model's **training** patients, so their probabilities are optimistic, not a
+held-out estimate. Rule: IARC "After acetic acid" images with `Adequacy:
+Adequate`, one image per patient, scored by `app.inference.assess_image`;
+the 6 highest-P `high_grade_or_cancer` images and the 6 lowest-P
+`negative_or_low_grade` images (`AAEW1`, P=0.282, skipped as leukoplakia
+rather than normal). At threshold 0.40 every predicted label matches the
+image's annotation (12/12). ROI masks are in `../roi_auto/` (used by the
+overlays, not by this model's classification).
+
+| File | Case | Annotation | P(high-grade) | Label @0.40 |
+|---|---|---|---|---|
+| `AAFQ5.jpg` | iarc_case_159 | high_grade_or_cancer (Type 3 TZ; suspicion of invasive SCC) | 0.852 | high_grade_or_cancer |
+| `AABM5.jpg` | iarc_case_118 | high_grade_or_cancer (Type 2 TZ; HSIL) | 0.835 | high_grade_or_cancer |
+| `AABY1.jpg` | iarc_case_143 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.802 | high_grade_or_cancer |
+| `AACS6.jpg` | iarc_case_151 | high_grade_or_cancer (Type 3 TZ; suspicion of early invasive SCC) | 0.789 | high_grade_or_cancer |
+| `AABS06.jpg` | iarc_case_120 | high_grade_or_cancer (Type 2 TZ; HSIL) | 0.787 | high_grade_or_cancer |
+| `AADX2.jpg` | iarc_case_144 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.760 | high_grade_or_cancer |
+| `AAFX3.jpg` | iarc_case_054 | negative_or_low_grade (Type 1 TZ; normal) | 0.259 | negative_or_low_grade |
+| `AAAV0.jpg` | iarc_case_070 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.269 | negative_or_low_grade |
+| `AAIS1.jpg` | iarc_case_026 | negative_or_low_grade (Type 3 TZ; normal) | 0.277 | negative_or_low_grade |
+| `AAHE.jpg` | iarc_case_014 | negative_or_low_grade (Type 1 TZ; normal) | 0.280 | negative_or_low_grade |
+| `AAGB5.jpg` | iarc_case_009 | negative_or_low_grade (Type 1 TZ; normal) | 0.282 | negative_or_low_grade |
+| `AAFD1.jpg` | iarc_case_044 | negative_or_low_grade (Type 1 TZ; normal) | 0.288 | negative_or_low_grade |
+
+## Set for the `baseline` model (2026-09-07_1939, threshold 0.38)
 
 Twelve images from the IARC Cervical Cancer Image Bank VIA subset — a
 deliberately balanced set, 6 `high_grade_or_cancer` / 6

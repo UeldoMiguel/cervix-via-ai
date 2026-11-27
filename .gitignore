@@ -49,7 +49,7 @@ ai/checkpoints/*.pt
 # ---- Patient imagery: allowlist only -------------------------------------------
 # Never commit real patient data. data/demo/ holds a deliberately curated,
 # de-identified subset of the public IARC Cervical Cancer Image Bank (see
-# data/demo/README.md). Only the 12 images registered in app/demo_registry.py
+# data/demo/README.md). Only the images registered in app/demo_registry.py (12 per model)
 # (and their precomputed ROI masks in data/roi_auto/) are meant to be tracked;
 # anything else dropped into these folders — e.g. a real device capture during
 # testing, or images left over from earlier demo sets — is ignored.
@@ -71,6 +71,18 @@ data/roi_auto/*.png
 !data/demo/AAIL3.jpg
 !data/demo/AAGF1.jpg
 !data/demo/AADE0.jpg
+# demo set of the `best` model (2026-09-27_2242), see app/demo_registry.py
+!data/demo/AABM5.jpg
+!data/demo/AABY1.jpg
+!data/demo/AACS6.jpg
+!data/demo/AABS06.jpg
+!data/demo/AADX2.jpg
+!data/demo/AAFX3.jpg
+!data/demo/AAAV0.jpg
+!data/demo/AAIS1.jpg
+!data/demo/AAHE.jpg
+!data/demo/AAGB5.jpg
+!data/demo/AAFD1.jpg
 !data/roi_auto/AAFQ5.png
 !data/roi_auto/AACV03.png
 !data/roi_auto/AACV06.png
@@ -83,6 +95,17 @@ data/roi_auto/*.png
 !data/roi_auto/AAIL3.png
 !data/roi_auto/AAGF1.png
 !data/roi_auto/AADE0.png
+!data/roi_auto/AABM5.png
+!data/roi_auto/AABY1.png
+!data/roi_auto/AACS6.png
+!data/roi_auto/AABS06.png
+!data/roi_auto/AADX2.png
+!data/roi_auto/AAFX3.png
+!data/roi_auto/AAAV0.png
+!data/roi_auto/AAIS1.png
+!data/roi_auto/AAHE.png
+!data/roi_auto/AAGB5.png
+!data/roi_auto/AAFD1.png
 
 # ---- Editor / OS ---------------------------------------------------------------
 .vscode/
