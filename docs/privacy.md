@@ -1,9 +1,8 @@
 # Privacy & LGPD
 
 Full discussion: `../Cervix-VIA_AI_Project_Plan.md` §17. This file is the
-project's dedicated privacy note, requested by the course brief ("teams
-must address privacy/ethical considerations appropriate to their data and
-use case") and by the grading rubric's interoperability-and-privacy line.
+project's dedicated privacy note, requested by the course brief 
+and by the grading rubric's interoperability-and-privacy line.
 
 ## Data classification
 
