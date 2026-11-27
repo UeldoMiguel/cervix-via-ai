@@ -56,7 +56,7 @@ These resources are hand-built against known FHIR R4 shapes and have **not**
 been run through an official validator (the HL7 validator, or a HAPI FHIR
 server's own `$validate` operation). "Structurally FHIR-shaped" and
 "spec-validated" are different claims; only the first is made here. A
-`docker-compose`-launched HAPI FHIR instance (project plan §24, P2) would be
+`docker-compose`-launched HAPI FHIR instance, would be
 the natural way to close this gap — POST each bundle to it and read back the
 `OperationOutcome`.
 
