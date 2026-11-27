@@ -120,10 +120,14 @@ def page() -> None:
 
 def _image_card(img: dict, *, processed: bool) -> None:
     image_id = img["image_id"]
-    with ui.card().classes("cva-card p-3 gap-2"):
+    # h-full + mt-auto on the button: every card in a grid row has the same
+    # height and the button sits on the same baseline, whatever the length
+    # of the role text. aspect-[4/3] + cover: every thumbnail has the same
+    # size and fills the card width (the archive images are 800x600).
+    with ui.card().classes("cva-card p-3 gap-2 h-full"):
         ui.image(api_client.image_url(image_id)).classes(
-            "w-full rounded cursor-pointer"
-        ).on("click", lambda i=image_id: _open_lightbox(i)).tooltip(
+            "w-full self-stretch aspect-[4/3] rounded cursor-pointer"
+        ).props("fit=cover").on("click", lambda i=image_id: _open_lightbox(i)).tooltip(
             "Click to view enlarged"
         )
         ui.label(image_id).classes("font-semibold")
@@ -138,7 +142,7 @@ def _image_card(img: dict, *, processed: bool) -> None:
         ui.button(
             "View full details", icon="info",
             on_click=lambda i=image_id: ui.navigate.to(f"/data-acquisition/{i}"),
-        ).props("flat dense color=primary")
+        ).props("flat dense color=primary").classes("mt-auto self-start")
 
 
 def _open_lightbox(image_id: str) -> None:

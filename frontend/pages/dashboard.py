@@ -146,18 +146,26 @@ def page() -> None:
             color = LABEL_COLOR.get(label, "#666")
 
             with results_area:
-                with ui.row().classes("w-full gap-4 items-start flex-wrap"):
-                    with ui.card().classes("cva-card p-3 flex-1 min-w-[240px]"):
+                # Captured image and acetowhite overlay side by side, same
+                # size (both 800x600, so 4:3 + cover crops nothing) and
+                # same card height; the XAI panel gets the full width below.
+                with ui.row().classes("w-full gap-4 items-stretch flex-wrap"):
+                    with ui.card().classes("cva-card p-3 flex-1 min-w-[300px]"):
                         ui.label("Captured image").classes("font-semibold text-sm")
                         ui.image(api_client.image_url(capture["image_id"])).classes(
-                            "w-full h-64 rounded cursor-pointer"
+                            "w-full self-stretch aspect-[4/3] rounded cursor-pointer"
                         ).props("fit=cover").on(
                             "click", lambda u=api_client.image_url(capture["image_id"]): open_lightbox(u)
                         ).tooltip("Click to view enlarged")
-                    with ui.card().classes("cva-card p-3 flex-1 min-w-[240px]"):
+                        ui.label(
+                            f'{capture["image_id"]} — the frame received from the '
+                            "imaging device, as stored in the exam record and "
+                            "attached to the FHIR Media resource."
+                        ).classes("text-xs text-grey-6 italic mt-1")
+                    with ui.card().classes("cva-card p-3 flex-1 min-w-[300px]"):
                         ui.label("Acetowhite epithelium (CIELAB)").classes("font-semibold text-sm")
                         ui.image(api_client.gradcam_url(capture["image_id"])).classes(
-                            "w-full h-64 rounded cursor-pointer"
+                            "w-full self-stretch aspect-[4/3] rounded cursor-pointer"
                         ).props("fit=cover").on(
                             "click", lambda u=api_client.gradcam_url(capture["image_id"]): open_lightbox(u)
                         ).tooltip("Click to view enlarged")
@@ -170,10 +178,10 @@ def page() -> None:
                             "degree, so presence alone does not indicate "
                             "severity — see ai/vendor/cervix_xai/acetowhite.py."
                         ).classes("text-xs text-grey-6 italic mt-1")
-                    with ui.card().classes("cva-card p-3 flex-[3] min-w-[420px]"):
+                with ui.card().classes("cva-card p-3 w-full"):
                         ui.label("XAI multi-method panel").classes("font-semibold text-sm")
                         ui.image(api_client.xai_panel_url(capture["image_id"])).classes(
-                            "w-full rounded cursor-pointer"
+                            "w-full self-stretch rounded cursor-pointer"
                         ).props("fit=contain").on(
                             "click", lambda u=api_client.xai_panel_url(capture["image_id"]): open_lightbox(u)
                         ).tooltip("Click to view enlarged")
