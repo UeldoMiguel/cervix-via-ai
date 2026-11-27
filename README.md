@@ -63,6 +63,101 @@ Main features:
 - **Persistence** in SQLite (one `examinations` table) with a traceable
   record of each AI result and each specialist decision.
 
+## Architecture
+
+![End-to-end architecture of Cervix-VIA AI](docs/images/architecture.jpg)
+
+The system has three cooperating layers, mapped one to one onto the six
+pipeline steps (which are also the API's route families and the dashboard's
+pages):
+
+1. **IoHT capture layer** (`device_simulator/`): a simulated cervical imaging
+   device that identifies itself and sends each capture to the API.
+2. **Backend** (`app/`): a FastAPI service that runs the AI pipeline
+   (`app/inference/`), stores every exam in SQLite (`app/database/`) and
+   builds standards-based artifacts on demand: HL7 FHIR R4 resources
+   (`app/fhir/`) and DICOM Secondary Capture files (`app/dicom_convert.py`).
+3. **Clinical dashboard** (`frontend/`): a NiceGUI application that talks to
+   the API only over HTTP (`frontend/api_client.py`) and gives each health
+   worker a screen for their step, from the nurse's capture to the
+   specialist's decision.
+
+The API and the dashboard are independent processes on fixed, exclusive
+ports (8085 and 8080), so either one can be restarted or tested on its own.
+More detail: [`docs/architecture.md`](docs/architecture.md).
+
+### Request lifecycle (data pipeline)
+
+```
+device_simulator  --POST /predict {image_id, device_id}-->  FastAPI
+  -> registry check (unknown image_id -> 422)
+  -> ROI crop (precomputed mask) -> EfficientNet-B4, 4-view TTA -> P(high-grade)
+  -> label at threshold 0.38 + bounding box + acetowhite (CIELAB) overlay
+  -> INSERT into SQLite `examinations` (the AI result is written once)
+GET /fhir/examinations/{exam_id}  -> Bundle built on demand from the stored exam
+GET /dicom/{image_id}             -> DICOM Secondary Capture built from the archived JPEG
+POST /examinations/{exam_id}/review -> UPDATE specialist_* columns (AI result untouched)
+GET /results/{exam_id}            -> AI assessment + specialist decision for the health unit
+```
+
+## How the IoT component works
+
+The clinical signal in VIA is an image, so the IoHT device in this project
+is an image-acquisition device, not a wearable. No real cervicography
+camera or smartphone colposcope was available, so
+`device_simulator/simulator.py` is a documented simulator, as the course
+brief allows.
+
+- **What is real:** the device identity (`cervicam-sim-01`, model, firmware),
+  a fresh capture id and UTC timestamp for each capture, the image
+  resolution read from the actual JPEG, and the HTTP transmission to the
+  running API.
+- **What is simulated:** the capture itself. The "photo" is one of the 12
+  de-identified IARC demo images, picked by id or at random, and the device
+  sends the image *reference* (`image_id`) and its `device_id` rather than
+  uploading pixel data.
+- **Processing:** the device never runs the model. It only transmits, as a
+  real acquisition device would; the API does all processing. The
+  `device_id` travels into the stored exam and the FHIR `Device` resource,
+  so a multi-device deployment stays traceable.
+
+The dashboard's **Capture & Assess** page drives this same simulator on
+every click. A real deployment would replace it with an edge device (for
+example a Raspberry Pi class unit with a camera, or a smartphone adapter)
+that uploads the image over TLS to the same endpoint.
+
+## How the AI component works
+
+- **Model:** EfficientNet-B4 pre-trained on ImageNet, with a two-layer head
+  (Dropout, Linear 256, ReLU, Dropout, Linear 1). It was trained on 384x384
+  ROI-cropped images from the IARC VIA subset, with a patient-level 70/15/15
+  split so images of one patient never appear in two splits (training code
+  and provenance: [`ai/vendor/PROVENANCE.md`](ai/vendor/PROVENANCE.md)).
+- **Inference** (`app/inference/service.py`, `assess_image()`): crop the
+  cervix with its precomputed ROI mask, run the network on four views
+  (original, horizontal flip, vertical flip, both) and average them, then
+  apply the operating threshold of **0.38**. That threshold was re-tuned on
+  the validation split for sensitivity of at least 0.90, because a missed
+  high-grade case costs more than a false positive that the specialist
+  clears.
+- **Explanations:** each exam gets an *Acetowhite epithelium (CIELAB)*
+  overlay (a non-learned analysis of lightness and chroma that marks
+  whitened tissue, not the model's attention) and, on demand, an *XAI
+  multi-method panel* (`app/xai_panel.py`) with Grad-CAM++, Grad-CAM,
+  Eigen-CAM (control) and their consensus. A Grad-CAM++ map also places the
+  bounding box, restricted to tissue so it does not anchor on the speculum
+  or the image border.
+- **Evaluation:** see [Model and data](#model-and-data) and
+  [`docs/model-card.md`](docs/model-card.md).
+
+![XAI multi-method panel for demo image AAFQ5](docs/images/xai_panel_AAFQ5.jpg)
+
+*Example XAI panel for demo image AAFQ5 (high-grade), produced with the
+research XAI tool used to curate the demo set (Grad-CAM++, Score-CAM,
+Eigen-CAM, Integrated Gradients, acetowhite analysis and the manual ROI).
+It runs on the full, uncropped frame, so its P(high-grade) differs from the
+dashboard's classification, which uses the ROI-cropped input.*
+
 ## Technologies
 
 | Area | Tools |
