@@ -33,9 +33,9 @@ explicitly-labeled thing (as earlier versions of this set used `AAJI2` for)
 show a genuine repeat-visit pair for one patient, not only ever one image
 per patient.
 
-| File | Case | Ground truth | Predicted P(high-grade) | Predicted label @0.38 | Role in the demo |
+| File | Case | Annotation | Predicted P(high-grade) | Predicted label @0.38 | Role in the demo |
 |---|---|---|---|---|---|
-| `AAFQ5.jpg` | iarc_case_159 | high_grade_or_cancer ("Type 3 TZ; suspicion of invasive squamous cell carcinoma") | 0.722 | high_grade_or_cancer | **Strongest positive** in this set — highest probability, most severe ground truth. Shows the Grad-CAM++ overlay at its most confident. |
+| `AAFQ5.jpg` | iarc_case_159 | high_grade_or_cancer ("Type 3 TZ; suspicion of invasive squamous cell carcinoma") | 0.722 | high_grade_or_cancer | **Strongest positive** in this set — highest probability, most severe Annotation. Shows the Grad-CAM++ overlay at its most confident. |
 | `AACV03.jpg` | iarc_case_142 | high_grade_or_cancer ("HSIL on a cervical polyp") | 0.545 | high_grade_or_cancer | **Repeat-visit pair** with `AACV06` — same patient, two distinct exams, for a genuine multi-visit Examination History trace. |
 | `AACV06.jpg` | iarc_case_142 | high_grade_or_cancer ("HSIL on a cervical polyp") | 0.512 | high_grade_or_cancer | **Repeat-visit pair** with `AACV03` — same patient, two distinct exams. |
 | `AABI3.jpg` | iarc_case_099 | high_grade_or_cancer ("Type 1 TZ; HSIL") | 0.506 | high_grade_or_cancer | **Clear positive.** |
@@ -43,7 +43,7 @@ per patient.
 | `AACG1.jpg` | iarc_case_094 | high_grade_or_cancer ("Type 2 TZ; HSIL") | 0.435 | high_grade_or_cancer | **Borderline positive** — same profile as `AAEZ3`; replacement for `AAHQ1` (case_104), which the model misclassified. |
 | `AAHL3.jpg` | iarc_case_028 | negative_or_low_grade ("Type 2 TZ; normal") | 0.270 | negative_or_low_grade | **Strongest negative** in this set — lowest probability, unambiguous normal colposcopy. |
 | `AAIY2.jpg` | iarc_case_197 | negative_or_low_grade ("Recurrence after LLETZ") | 0.334 | negative_or_low_grade | **Clear negative** — post-treatment follow-up case, still correctly read as no current high-grade pattern. |
-| `AAJB2.jpg` | iarc_case_088 | negative_or_low_grade ("Type 1 TZ; LSIL") | 0.328 | negative_or_low_grade | **Clear negative** — ground truth is LSIL (a low-grade lesion), a slightly less clean "normal" than the others but still correctly classified. |
+| `AAJB2.jpg` | iarc_case_088 | negative_or_low_grade ("Type 1 TZ; LSIL") | 0.328 | negative_or_low_grade | **Clear negative** — Annotation is LSIL (a low-grade lesion), a slightly less clean "normal" than the others but still correctly classified. |
 | `AAIL3.jpg` | iarc_case_017 | negative_or_low_grade ("Type 1 TZ; normal") | 0.326 | negative_or_low_grade | **Clear negative.** |
 | `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade ("Type 1 TZ; normal") | 0.325 | negative_or_low_grade | **Clear negative.** |
 | `AADE0.jpg` | iarc_case_002 | negative_or_low_grade ("Type 1 TZ; normal") | 0.323 | negative_or_low_grade | **Clear negative** — replacement for `AAEF04` (case_043), which the model misclassified. |
