@@ -1,6 +1,7 @@
 # Cervix-VIA AI
 
 **Intelligent Digital Health System for Cervical Cancer Screening Using AI and IoT**
+
 *An AI-assisted, IoHT-connected system for visual cervical screening (VIA).*
 
 > **Academic prototype. This system does not diagnose and does not replace
