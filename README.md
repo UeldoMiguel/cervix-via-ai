@@ -19,7 +19,7 @@ Team: Caio Ternus, Henrique Bohn, Miguel Plentz.
 
 ## 🩺 Health problem
 
-Cervical cancer is a major public-health problem, especially in low- and
+Cervical cancer is a major public-health problem, especially in low and
 middle-income countries, and screening is the main tool for early detection
 and mortality reduction. **Visual inspection with acetic acid (VIA)** is a
 low-cost screening method: acetic acid temporarily whitens dysplastic tissue
@@ -28,7 +28,7 @@ ablative treatment ("screen-and-treat"). Its weaknesses are strong examiner
 dependence, high inter-observer variability and high rates of overtreatment.
 
 Cervix-VIA AI explores how an AI classifier, visual explanations and
-standards-based data exchange can support the person doing the VIA exam —
+standards-based data exchange can support the person doing the VIA exam -
 always leaving the decision to the clinician.
 
 ## ⚙️ What it does
@@ -323,7 +323,7 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
   or cancer). The label is the dataset's expert *provisional diagnosis*, an
   impression and not histopathology-confirmed for every case.
 - **Demo set:** 12 de-identified images (6 high-grade, 6 negative), each
-  checked end to end against its ground truth. See
+  checked end to end against its annotations. See
   [`data/demo/README.md`](data/demo/README.md).
 - **Measured performance** (frozen checkpoint, held-out test split, case
   level, n = 30 cases, 11 positive): ROC-AUC 0.861, average precision 0.835;
@@ -352,7 +352,7 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
 
 ## 🔒 Privacy and ethics
 
-The images are real, de-identified photographs from a public research
+The images are real, de-identified photographs from a research
 dataset, identified only by the dataset's own pseudonymous ids. No new
 patient was imaged for this project. **Never add real patient data to this
 repository**: `.gitignore` only allows the 12 registered demo images and
@@ -369,10 +369,10 @@ this course prototype (see `ai/vendor/PROVENANCE.md`).
 
 ## 🤝 Contributing
 
-This is a course project maintained by its team. If it is opened to others:
+This is a course project maintained by its team and will only be open temporarily. If it is opened to others:
 fork, create a branch, keep the non-diagnostic disclaimers intact, do not add
 real patient data, and run `python tests/test_inference_smoke.py` before
-opening a pull request.
+opening a pull request. For academic purposes only.
 
 ## 🙏 Acknowledgements
 
