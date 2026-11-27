@@ -51,20 +51,3 @@ or a silent wrong answer.
 | A dashboard result traces back to its exam, device, and FHIR resource ids | ✅ yes |
 | A Grad-CAM++ explanation is available for every completed exam | ✅ yes |
 | Non-diagnostic ("AI-assisted assessment") framing is consistent across the API response and the FHIR `DiagnosticReport.conclusion` | ✅ yes |
-
-## A methodological note worth keeping in the report
-
-The first run of this script reported `non_diagnostic_framing_consistent:
-false` — the API's `/predict` response appeared to be missing the required
-disclaimer text. Rather than accept that at face value, it was investigated
-before being written up as a finding: direct model construction, `repr()`
-inspection, and Unicode-codepoint dumps all showed the disclaimer text was
-byte-for-byte correct everywhere in the application. The actual cause was in
-the **evaluation script itself** — it compared the disclaimer against
-`json.dumps(result)` re-serialized with Python's default `ensure_ascii=True`,
-which escapes the em-dash to `—` and breaks a plain substring check
-against a literal "—" character. Fixed by comparing the field directly
-instead of a re-serialized dump. This is recorded here deliberately: an
-evaluation methodology that can produce a false positive is worth being
-honest about, and re-running after the fix (not just deleting the
-inconvenient result) is what makes the "true" row above trustworthy.
