@@ -53,9 +53,7 @@ freeform, so no clinician note text ever enters the system to begin with.
 `app/api/main.py` relies on Uvicorn's default access log (method, path,
 status, timing) — no request bodies (which could carry an `image_id`, not
 PHI, but still worth noting) are logged beyond what Uvicorn logs by default.
-No separate audit-log table exists yet; `cachoeirinha-regulation`'s own
-`storage/audit.py` is the pattern a future iteration should follow if this
-system ever handles real exams.
+No separate audit-log table exists yet.
 
 ## Consent
 
