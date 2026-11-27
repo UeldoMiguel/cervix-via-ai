@@ -11,7 +11,7 @@ twelve.
 
 **Selection rule, same as every prior version of this set:** every image
 was run end to end through `app.inference.assess_image` before being added,
-confirming the model's prediction matches ground truth (at the re-tuned
+confirming the model's prediction matches annotations (at the re-tuned
 operating threshold of **0.38** — see
 `ai/evaluation/baseline_2026-09-07_1939/threshold_retuning.md`) and the
 returned bounding box lands on real cervical tissue, not the corner-artifact
@@ -19,7 +19,7 @@ region `ai/vendor/PROVENANCE.md` documents on some images.
 
 Of the 12 case/image ids originally requested, 3 — `AABK1` (case_112),
 `AAHQ1` (case_104), `AAEF04` (case_043) — were dropped at this verification
-step: the model's own prediction disagreed with ground truth on each. Each
+step: the model's own prediction disagreed withsnnotations on each. Each
 was replaced with the next same-label, same-quality (`Adequacy: Adequate`)
 IARC case the model classifies correctly: `AAEZ3` (case_093) and `AACG1`
 (case_094) for the two dropped `high_grade_or_cancer` slots, `AADE0`
