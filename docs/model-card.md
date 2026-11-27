@@ -85,34 +85,101 @@ held-out images (200/200) drawn from a 33,531-image pool.
 
 ## Explainability
 
-Grad-CAM++ (`cervix_xai.compute_cam`), with bounding boxes derived from
-`cervix_xai.detect_lesion_regions` masked by an estimated tissue ROI
-(`estimate_cervix_roi`) rather than a raw global threshold — the raw
-approach was measured (by this same codebase) to anchor on border/speculum
-artifacts 67.6% of the time on this project's test split. Even with that
-mitigation, this session's own smoke test found a residual letterbox-corner
-artifact on at least one of the four demo images (see
-`ai/vendor/PROVENANCE.md`, finding 4) — Grad-CAM output here is an
-**interpretation aid**, not proof that the model is looking at the correct
-tissue, and is presented to the user with that caveat on every screen.
+Every exam gets an **Acetowhite epithelium (CIELAB)** overlay: a non-learned
+analysis of lightness and chroma inside the cervix ROI that marks the
+acetowhite regions a VIA examiner looks for. It is shown next to a
+**multi-method XAI panel** (`app/xai_panel.py`) with Grad-CAM++, Grad-CAM,
+Eigen-CAM (as a control) and their consensus; a Grad-CAM++ map also places
+the bounding box. The raw, unmasked Grad-CAM approach was measured by this
+codebase to anchor on border and speculum artifacts 67.6% of the time on the
+test split, which is why maps are masked by the tissue ROI. All of these are
+**interpretation aids, not proof** that the model looks at the right tissue,
+and the UI says so on every screen. Acetowhite signal is present in most VIA
+images regardless of pathology, so the overlay cannot by itself separate
+positive from negative cases.
 
 ## Ethical considerations
 
-Explainability: Grad-CAM++ shown alongside every classification, with an
-explicit "interpretation aid, not causal proof" caveat in the UI copy.
-Human oversight: every result is framed as "AI-assisted assessment," never
-"diagnosis"; the dashboard's own motto is "the decision is clinical." No
-autonomous action (referral, treatment) is ever taken by the system.
-Data minimization: only pseudonymous case identifiers are stored (§ Privacy,
-`docs/privacy.md`) — no real patient identifiers exist anywhere in this
-repository or its demo data.
+- **Human oversight:** every result is an "AI-assisted assessment", never a
+  diagnosis; the dashboard motto is "the decision is clinical". The system
+  takes no autonomous action (referral, treatment or discharge).
+- **Data minimization:** only pseudonymous IARC case identifiers are stored
+  (`docs/privacy.md`); no real patient identifier exists in the repository.
+- **Equity:** the training data come from one international image bank, not
+  from the Brazilian population the tool is meant for (see Subgroups).
+
+## Regulatory context — the four layers (Brazil, with EU and US equivalents)
+
+A clinical AI system is governed by all four layers at once (Class 11).
+
+| Layer | Brazil | How it applies to Cervix-VIA AI | EU / US |
+|---|---|---|---|
+| Data protection | **LGPD** (Lei 13.709/2018). Health data are *sensitive personal data* (Art. 5, II; Art. 11) | Pseudonymous IDs only; a real deployment needs a legal basis under Art. 11 (health protection by health professionals or services), a DPIA (RIPD) and a named controller | GDPR / HIPAA |
+| Medical device | **ANVISA RDC 657/2022** (software as a medical device) | Its intended use, supporting a screening decision for cervical cancer, makes it SaMD. A likely class II–III path; registration needs a description of training data, performance and how model changes are managed (this card is the start of that file). Today it is an academic prototype, **not** a registered device | MDR 2017/745 / FDA SaMD |
+| AI-specific | **PL 2338/2023** (pending) | Health AI that supports diagnosis would probably be classed *high risk*: impact assessment, human oversight, transparency to the patient | AI Act 2024/1689 (high risk) / no federal law |
+| Professional | **CFM Resolution 2.454/2026** | The physician keeps responsibility for the decision and must be able to justify it; the tool's output is advice. Matches the "decision is clinical" design and the override button | National codes / state boards |
+
+## TRIPOD+AI reporting checklist (summary)
+
+Collins et al. (2024), BMJ 385:e078378. Status of the main items for this
+project:
+
+| Item | Status | Where |
+|---|---|---|
+| Title, abstract, objectives, intended use | ✅ Reported | This card; final report §1 |
+| Data source, eligibility, dates | ✅ IARC Image Bank, "after acetic acid" subset; ⚠️ acquisition dates and sites not available per image | Data |
+| Outcome definition and how it was assessed | ✅ Binary label from `Provisional diagnosis` (expert impression, not histology for every case) | Target |
+| Predictors / input | ✅ One ROI-cropped VIA image, 384 px | Model |
+| Sample size | ✅ 293 images / 196 patients; ⚠️ no formal sample-size calculation; only 11 positives in test | Data, Metrics |
+| Missing data | ✅ None at image level; images without ROI mask are refused, not imputed | Out-of-scope |
+| Analysis: model, tuning, threshold | ✅ EfficientNet-B4, val-only threshold re-tuning, TTA | Model, Metrics |
+| Performance: discrimination, calibration, CIs | ✅ ROC-AUC, AP, Brier, sensitivity and specificity with 95% CI | Metrics |
+| Fairness / subgroup performance | ❌ Not possible with current metadata | Subgroups |
+| Model updating and monitoring plan | ✅ Planned (not yet operating) | Monitoring |
+| Code and model availability | ✅ Code public (github.com/UeldoMiguel/cervix-via-ai); checkpoint provided on request | README |
+| External validation | ❌ None yet; internal held-out test only | Limitations |
+
+## Subgroups
+
+The IARC release used here carries no age, HPV status, parity, HIV status,
+skin tone or site metadata per image, so **performance by subgroup cannot be
+reported**. This is a known gap, not an oversight. The first local validation
+(below) must record at least age band, HPV result where available, HIV status
+and the acquiring site and device, and report sensitivity and specificity for
+each.
+
+## Monitoring and ownership (plan for a pilot)
+
+- **Owner:** a named clinical lead (gynaecologist at the pilot service)
+  plus a technical owner for the model version; both sign every model change.
+- **Drift:** log the score distribution per week and per device; alert when
+  the share of positives or the mean score moves more than 2 SD from the
+  validation baseline, or when a new camera model appears.
+- **Overrides:** every clinician override (confirm, reject, ask for
+  colposcopy) is stored with the AI result; review the override rate and
+  every AI-negative / biopsy-positive case monthly.
+- **Re-validation:** re-measure sensitivity and specificity against biopsy
+  whenever the model, the threshold or the capture device changes, and at
+  least every 12 months.
+- **Change management:** model versions are frozen, and each FHIR
+  `Observation.method` already records the model version that produced the
+  result, so any exam can be traced to a checkpoint, as ANVISA RDC 657/2022
+  expects for AI software.
+
+## Evidence that it works — two measures
+
+1. **Diagnostic accuracy against histology** in a prospective local study:
+   sensitivity and specificity for CIN2+ of AI-assisted VIA versus VIA alone
+   by the same nurses, with biopsy as the reference standard.
+2. **A workflow outcome:** time from VIA exam to colposcopy appointment and
+   the share of referred women who attend, before versus after deployment.
 
 ## Caveats & limitations
 
-Small dataset (293 images/196 patients) limits generalization and widens
+Small dataset (293 images / 196 patients) limits generalization and widens
 confidence intervals; binary-only classification (no LSIL/HSIL granularity);
-label is a provisional colposcopic impression, not confirmed histopathology
-for every case; Grad-CAM localization is imperfect (see above); no
-prospective validation; the frozen checkpoint requires a precomputed ROI
-mask, so it cannot yet classify a genuinely new, non-precomputed image
-end-to-end (P3 in the project plan — live SAM segmentation).
+the label is a provisional colposcopic impression, not confirmed
+histopathology for every case; XAI localization is imperfect (see above); no
+prospective or external validation; no subgroup analysis; the frozen
+checkpoint needs a precomputed ROI mask, so it cannot yet classify a
+genuinely new image end to end (next step: live SAM segmentation).
