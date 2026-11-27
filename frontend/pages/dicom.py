@@ -224,7 +224,7 @@ def page() -> None:
             ])
         privacy_note(
             "Privacy (LGPD/HIPAA): DICOM's Patient module (PatientID, "
-            "PatientName) is exactly the kind of field LGPD (Art. 5, XIII) "
+            "PatientName) is exactly the kind of field LGPD (Art. 5, II) "
             "and HIPAA class as protected health information. This screen "
             "only ever writes the pseudonymous demo case id into those "
             "fields, never a real identity — see docs/privacy.md."

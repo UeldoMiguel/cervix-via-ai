@@ -42,7 +42,7 @@ def page(image_id: str) -> None:
         privacy_note(
             "Privacy (LGPD/HIPAA): this screen ties one image to a case id "
             "and a ground-truth label — sensitive personal health data "
-            "under LGPD (Art. 5, XIII) and HIPAA PHI in a real deployment. "
+            "under LGPD (Art. 5, II) and HIPAA PHI in a real deployment. "
             "The case id here is the de-identified IARC dataset's own "
             "pseudonymous id, not a real patient identifier. See "
             "docs/privacy.md."

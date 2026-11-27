@@ -31,7 +31,7 @@ def page() -> None:
         privacy_note(
             "Privacy (LGPD/HIPAA): this report ties a pseudonymous patient "
             "id to a health classification and any clinical notes — "
-            "sensitive personal health data under LGPD (Art. 5, XIII) and "
+            "sensitive personal health data under LGPD (Art. 5, II) and "
             "HIPAA PHI. A real deployment sending this back to the health "
             "unit needs the access control this MVP doesn't have — see "
             "docs/privacy.md."

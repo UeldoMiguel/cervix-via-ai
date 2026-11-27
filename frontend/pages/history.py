@@ -37,7 +37,7 @@ def page() -> None:
         disclaimer_banner()
         privacy_note(
             "Privacy (LGPD/HIPAA): a full audit trail like this one is "
-            "itself sensitive personal health data (LGPD Art. 5, XIII; "
+            "itself sensitive personal health data (LGPD Art. 5, II; "
             "HIPAA PHI) — pseudonymous patient ids only, no real identity "
             "anywhere in this table. See docs/privacy.md."
         )

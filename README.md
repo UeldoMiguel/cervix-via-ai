@@ -90,7 +90,8 @@ More detail: [`docs/architecture.md`](docs/architecture.md).
 
 ```
 device_simulator  --POST /predict {image_id, device_id}-->  FastAPI
-  -> registry check (unknown image_id -> 422)
+                  --POST /devices/captures {JPEG base64, sha256, device_id}-->  (hash check, then same path)
+  -> registry check (unknown image -> 422, upload not stored)
   -> ROI crop (precomputed mask) -> EfficientNet-B4, 4-view TTA -> P(high-grade)
   -> label at threshold 0.38 + bounding box + acetowhite (CIELAB) overlay
   -> INSERT into SQLite `examinations` (the AI result is written once)
@@ -113,9 +114,20 @@ brief allows.
   resolution read from the actual JPEG, and the HTTP transmission to the
   running API.
 - **What is simulated:** the capture itself. The "photo" is one of the 12
-  de-identified IARC demo images, picked by id or at random, and the device
-  sends the image *reference* (`image_id`) and its `device_id` rather than
-  uploading pixel data.
+  de-identified IARC demo images, picked by id or at random.
+- **Two transports:**
+  - *Reference* (default): `POST /predict` with `image_id` and `device_id`.
+  - *Image upload* (`--upload`): `POST /devices/captures` with the JPEG bytes
+    themselves (base64) and their SHA-256, as a real camera would send them.
+    The server re-hashes the bytes and rejects a mismatch (422), checks that
+    the payload is an image (415) and limits its size (413). Because the frozen
+    model needs a precomputed ROI mask, it classifies only uploads that are
+    byte-identical to a registered demo image; any other image is refused
+    (422) and **not stored**.
+- **Streaming mode** (`--stream`): the device captures continuously, one
+  capture every `--interval` seconds, until `--count` captures or Ctrl+C,
+  printing one live line per capture and a latency/label summary at the end.
+  It works with either transport.
 - **Processing:** the device never runs the model. It only transmits, as a
   real acquisition device would; the API does all processing. The
   `device_id` travels into the stored exam and the FHIR `Device` resource,
@@ -124,7 +136,17 @@ brief allows.
 The dashboard's **Capture & Assess** page drives this same simulator on
 every click. A real deployment would replace it with an edge device (for
 example a Raspberry Pi class unit with a camera, or a smartphone adapter)
-that uploads the image over TLS to the same endpoint.
+that uploads its images over TLS to `POST /devices/captures`.
+
+Example streaming run with image upload:
+
+```
+[cervicam-sim-01] Streaming every 1.5s, mode=upload (pixels), 4 captures -> http://127.0.0.1:8085
+[cervicam-sim-01] #001 15:37:47 AAHL3   -> negative_or_low_grade  p=0.270 exam=89130b94 353 ms 217 KB, sha256 ok
+[cervicam-sim-01] #002 15:37:49 AAHL3   -> negative_or_low_grade  p=0.270 exam=3a68bf41 368 ms 217 KB, sha256 ok
+...
+[cervicam-sim-01] Summary: 4 ok, 0 failed, mean 393 ms, labels {'negative_or_low_grade': 4}
+```
 
 ## How the AI component works
 
@@ -283,7 +305,14 @@ Simulate the imaging device (API must be running):
 python device_simulator/simulator.py                    # one random capture
 python device_simulator/simulator.py --image-id AAFQ5   # a specific image
 python device_simulator/simulator.py --all              # every demo image, narrated
+python device_simulator/simulator.py --upload --image-id AAFQ5                   # upload the JPEG itself
+python device_simulator/simulator.py --stream --interval 3 --count 10            # stream, by reference
+python device_simulator/simulator.py --stream --upload --interval 3              # stream uploads until Ctrl+C
+python device_simulator/simulator.py --upload --file path/to/other.jpg           # shows the rejection path
 ```
+
+Each capture creates an exam in the local database. Uploaded files are kept
+under `data/uploads/`, which is git-ignored.
 
 Tests:
 

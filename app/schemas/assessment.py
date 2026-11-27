@@ -55,6 +55,29 @@ class AssessmentResponse(BaseModel):
     inference_seconds: float
 
 
+class DeviceCaptureUpload(BaseModel):
+    """Body of POST /devices/captures — a device uploading the image pixels
+    themselves (base64 JPEG), not just a reference to an archived image."""
+
+    device_id: str = Field(..., examples=["cervicam-sim-01"])
+    capture_id: str | None = Field(default=None, description="Device-generated capture id (UUID).")
+    captured_at: str | None = Field(default=None, description="ISO 8601 UTC capture time reported by the device.")
+    filename: str = Field(default="capture.jpg", examples=["capture.jpg"])
+    image_base64: str = Field(..., description="The JPEG bytes, base64-encoded.")
+    sha256: str | None = Field(
+        default=None,
+        description="SHA-256 of the raw JPEG bytes, computed on the device. "
+        "If sent, the server rejects the upload when its own hash differs.",
+    )
+
+
+class DeviceCaptureResponse(AssessmentResponse):
+    capture_id: str
+    received_bytes: int
+    sha256: str
+    integrity_verified: bool  # True when the device sent a hash and it matched
+
+
 class ResultResponse(BaseModel):
     """AI-result-focused view of a stored examination — GET /results/{id}."""
 

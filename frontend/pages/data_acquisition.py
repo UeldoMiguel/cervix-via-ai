@@ -87,7 +87,7 @@ def page() -> None:
         privacy_note(
             "Privacy (LGPD/HIPAA): this archive holds real, de-identified "
             "patient images from the public IARC dataset — sensitive "
-            "personal health data (LGPD Art. 5, XIII [1]; HIPAA PHI [2]) "
+            "personal health data (LGPD Art. 5, II [1]; HIPAA PHI [2]) "
             "and would need access control and audit logging in production "
             "— this MVP has neither (see docs/privacy.md). No directly "
             "identifying information (name, DOB, contact) is stored, only "

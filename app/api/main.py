@@ -1,7 +1,7 @@
 """Cervix-VIA AI — REST API (MVP slice).
 
 Endpoints implemented now: GET /health, GET /demo-images, POST /predict,
-GET /gradcam/{image_id}, GET /xai-panel/{image_id} (see app/xai_panel.py),
+POST /devices/captures (device uploads the JPEG itself), GET /gradcam/{image_id}, GET /xai-panel/{image_id} (see app/xai_panel.py),
 GET /images/{image_id}, GET /dicom/{image_id}
 (+ /tags, /preview — see app/dicom_convert.py), GET /examinations
 (optional ?status=pending|reviewed), GET /examinations/{exam_id},
@@ -26,10 +26,18 @@ Then see the interactive docs at http://127.0.0.1:8085/docs
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
+import io
+import re
+import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from PIL import Image
 from fastapi.responses import FileResponse, Response
 
 from .. import database, dicom_convert
@@ -39,6 +47,8 @@ from ..inference import assess_image, warm_up
 from ..schemas.assessment import (
     AssessmentResponse,
     DemoImageInfo,
+    DeviceCaptureResponse,
+    DeviceCaptureUpload,
     ExaminationResponse,
     ExaminationSummary,
     HealthResponse,
@@ -131,10 +141,17 @@ def predict(request: PredictRequest) -> AssessmentResponse:
             detail=f"Registered demo image missing on disk: {demo_image.path}",
         )
 
-    result = assess_image(demo_image.path)
+    return AssessmentResponse(**_assess_and_record(demo_image, demo_image.path, request.device_id))
+
+
+def _assess_and_record(demo_image, image_path: Path, device_id: str | None) -> dict[str, Any]:
+    """Shared by /predict (image reference) and /devices/captures (uploaded
+    pixels): run the AI pipeline on `image_path`, persist the exam, record
+    its FHIR ids, and return the AssessmentResponse fields."""
+    result = assess_image(image_path)
     record = database.create_examination(
         patient_id=demo_image.case_id,
-        device_id=request.device_id or _PLACEHOLDER_DEVICE_ID,
+        device_id=device_id or _PLACEHOLDER_DEVICE_ID,
         image_id=demo_image.image_id,
         result=result,
     )
@@ -143,8 +160,7 @@ def predict(request: PredictRequest) -> AssessmentResponse:
         observation_id=build_observation(record)["id"],
         diagnostic_report_id=build_diagnostic_report(record)["id"],
     )
-
-    return AssessmentResponse(
+    return dict(
         exam_id=record.exam_id,
         image_id=demo_image.image_id,
         image_path=result.image_path,
@@ -159,6 +175,88 @@ def predict(request: PredictRequest) -> AssessmentResponse:
         model_version=result.model_version,
         roi_cropped=result.roi_cropped,
         inference_seconds=result.inference_seconds,
+    )
+
+
+_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+_demo_hashes: dict[str, str] = {}
+
+
+def _demo_image_by_hash(digest: str):
+    if not _demo_hashes:
+        for d in DEMO_IMAGES.values():
+            if d.path.exists():
+                _demo_hashes[hashlib.sha256(d.path.read_bytes()).hexdigest()] = d.image_id
+    image_id = _demo_hashes.get(digest)
+    return get_demo_image(image_id) if image_id else None
+
+
+@app.post("/devices/captures", response_model=DeviceCaptureResponse)
+def upload_capture(upload: DeviceCaptureUpload) -> DeviceCaptureResponse:
+    """A device uploads the captured JPEG itself (base64), as a real IoHT
+    camera would, instead of referencing an archived image.
+
+    The bytes are decoded, size-checked, hash-checked against the device's
+    own SHA-256 and verified to be a real image. The frozen model only runs
+    on-distribution with a precomputed ROI mask, so the upload is classified
+    only when its pixels are byte-identical to a registered demo image (whose
+    mask exists). Any other image is rejected with 422 and is NOT stored —
+    the server never keeps an image it cannot account for.
+    """
+    try:
+        data = base64.b64decode(upload.image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="image_base64 is not valid base64.")
+    if not data:
+        raise HTTPException(status_code=422, detail="Empty upload.")
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"Upload larger than {_MAX_UPLOAD_BYTES} bytes.")
+
+    digest = hashlib.sha256(data).hexdigest()
+    integrity_verified = False
+    if upload.sha256:
+        if upload.sha256.lower() != digest:
+            raise HTTPException(
+                status_code=422,
+                detail="Integrity check failed: the SHA-256 sent by the device does not match the received bytes.",
+            )
+        integrity_verified = True
+
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            img.verify()
+    except Exception:
+        raise HTTPException(status_code=415, detail="Upload is not a readable image.")
+
+    demo_image = _demo_image_by_hash(digest)
+    if demo_image is None:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Image received and verified, but not classified: the frozen model "
+                "needs a precomputed ROI mask, which only the registered demo images "
+                "have (live ROI segmentation is future work — see ai/vendor/PROVENANCE.md). "
+                "The upload was not stored."
+            ),
+        )
+
+    capture_id = upload.capture_id or str(uuid.uuid4())
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", capture_id):
+        raise HTTPException(status_code=422, detail="capture_id must be 1-64 letters, digits or hyphens.")
+    from .. import paths
+
+    # File stem must equal the image id: assess_image looks up the ROI mask by stem.
+    stored = paths.REPO_ROOT / "data" / "uploads" / capture_id / f"{demo_image.image_id}.jpg"
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(data)
+
+    fields = _assess_and_record(demo_image, stored, upload.device_id)
+    return DeviceCaptureResponse(
+        **fields,
+        capture_id=capture_id,
+        received_bytes=len(data),
+        sha256=digest,
+        integrity_verified=integrity_verified,
     )
 
 

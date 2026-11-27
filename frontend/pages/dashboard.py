@@ -95,7 +95,7 @@ def page() -> None:
         disclaimer_banner()
         privacy_note(
             "Privacy (LGPD/HIPAA): the image behind every capture here is "
-            "sensitive personal health data (LGPD Art. 5, XIII; HIPAA PHI) "
+            "sensitive personal health data (LGPD Art. 5, II; HIPAA PHI) "
             "— a real, de-identified photograph of a real patient from the "
             "public IARC dataset, not a synthetic image. This demo never "
             "images a new real patient: it replays the same frozen, "

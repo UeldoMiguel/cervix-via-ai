@@ -21,16 +21,31 @@ Flow this demonstrates end-to-end (project plan §6):
 The device never runs the model itself — it only transmits what it
 "captured" to the API, exactly like a real acquisition device would.
 
+Two transports:
+    reference (default)  POST /predict {image_id, device_id}
+    --upload             POST /devices/captures with the JPEG bytes themselves
+                         (base64) and their SHA-256, as a real camera would
+
+Streaming mode (--stream) runs the device continuously: one capture every
+--interval seconds, until --count captures or Ctrl+C, with a live line per
+capture and a summary at the end.
+
 Run (with the API already running — see README.md):
-    python device_simulator/simulator.py                  # one random capture
-    python device_simulator/simulator.py --image-id AAFQ5  # a specific one
-    python device_simulator/simulator.py --all              # all 12, in sequence
+    python device_simulator/simulator.py                            # one random capture
+    python device_simulator/simulator.py --image-id AAFQ5            # a specific one
+    python device_simulator/simulator.py --all                       # all 12, in sequence
+    python device_simulator/simulator.py --upload --image-id AAFQ5   # send the pixels
+    python device_simulator/simulator.py --stream --interval 3 --count 10 --upload
+    python device_simulator/simulator.py --upload --file some.jpg    # rejected: no ROI mask
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import random
+import statistics
 import sys
 import time
 import uuid
@@ -152,7 +167,66 @@ class CervicalImagingDeviceSimulator:
         response.raise_for_status()
         return response.json()
 
-    def run_one(self, image_id: str | None = None, *, narrate: bool = True) -> dict[str, Any]:
+    def upload_to_api(self, event: CaptureEvent, image_path: Path) -> dict[str, Any]:
+        """Uploads the JPEG bytes themselves, with the device's own SHA-256,
+        to POST /devices/captures (the server re-hashes and compares)."""
+        data = image_path.read_bytes()
+        response = requests.post(
+            f"{self.api_url}/devices/captures",
+            json={
+                "device_id": event.device_id,
+                "capture_id": event.capture_id,
+                "captured_at": event.captured_at,
+                "filename": image_path.name,
+                "image_base64": base64.b64encode(data).decode("ascii"),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            },
+            timeout=60,
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"HTTP {response.status_code}: {response.json().get('detail', response.text)}")
+        return response.json()
+
+    def stream(self, *, interval: float, count: int, upload: bool, image_id: str | None = None) -> None:
+        """Continuous acquisition: one capture every `interval` seconds until
+        `count` captures (0 = until Ctrl+C), printing one live line each."""
+        tag = f"[{self.profile.device_id}]"
+        mode = "upload (pixels)" if upload else "reference"
+        limit = "until Ctrl+C" if count == 0 else f"{count} captures"
+        print(f"{tag} Streaming every {interval:g}s, mode={mode}, {limit} -> {self.api_url}")
+        latencies: list[float] = []
+        labels: dict[str, int] = {}
+        failures = n = 0
+        try:
+            while count == 0 or n < count:
+                n += 1
+                started = time.perf_counter()
+                event = self.capture(image_id)
+                try:
+                    if upload:
+                        result = self.upload_to_api(event, get_demo_image(event.image_id).path)
+                    else:
+                        result = self.send_to_api(event)
+                except Exception as exc:  # noqa: BLE001 — a stream keeps going after one failed capture
+                    failures += 1
+                    print(f"{tag} #{n:03d} {event.captured_at[11:19]} {event.image_id:7} FAILED: {exc}")
+                else:
+                    elapsed = time.perf_counter() - started
+                    latencies.append(elapsed)
+                    labels[result["label"]] = labels.get(result["label"], 0) + 1
+                    extra = f" {result['received_bytes'] / 1024:.0f} KB, sha256 ok" if upload else ""
+                    print(f"{tag} #{n:03d} {event.captured_at[11:19]} {event.image_id:7} "
+                          f"-> {result['label']:22} p={result['model_confidence']:.3f} "
+                          f"exam={result['exam_id'][:8]} {elapsed * 1000:.0f} ms{extra}")
+                if count == 0 or n < count:
+                    time.sleep(max(0.0, interval - (time.perf_counter() - started)))
+        except KeyboardInterrupt:
+            print(f"{tag} Stream stopped by user.")
+        if latencies:
+            print(f"{tag} Summary: {len(latencies)} ok, {failures} failed, "
+                  f"mean {statistics.mean(latencies) * 1000:.0f} ms, labels {labels}")
+
+    def run_one(self, image_id: str | None = None, *, narrate: bool = True, upload: bool = False) -> dict[str, Any]:
         """Capture + transmit one image, printing the device's own console
         narration if `narrate` (on by default — this is meant to be watched
         during the live demo, not just called silently)."""
@@ -170,9 +244,13 @@ class CervicalImagingDeviceSimulator:
                 f"at {event.captured_at}"
             )
             time.sleep(0.2)
-            print(f"{tag} Transmitting to {self.api_url}/predict ...")
+            endpoint = "/devices/captures (JPEG upload)" if upload else "/predict"
+            print(f"{tag} Transmitting to {self.api_url}{endpoint} ...")
 
-        result = self.send_to_api(event)
+        if upload:
+            result = self.upload_to_api(event, get_demo_image(event.image_id).path)
+        else:
+            result = self.send_to_api(event)
 
         if narrate:
             print(
@@ -181,6 +259,9 @@ class CervicalImagingDeviceSimulator:
                 f"confidence={result.get('model_confidence'):.3f} "
                 f"gradcam_url={result.get('gradcam_url')}"
             )
+            if upload:
+                print(f"{tag} Upload: {result['received_bytes']} bytes, sha256 {result['sha256'][:16]}..., "
+                      f"integrity verified={result['integrity_verified']}")
             print(f"{tag} Recommendation: {result.get('recommendation')}")
 
         return {"capture": event.as_dict(), "result": result}
@@ -190,19 +271,45 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--image-id", help="Specific demo image to capture (default: random)")
     parser.add_argument("--all", action="store_true", help="Capture and send every demo image in sequence")
+    parser.add_argument("--upload", action="store_true",
+                        help="Send the JPEG bytes (POST /devices/captures) instead of a reference")
+    parser.add_argument("--file", type=Path,
+                        help="With --upload: send this JPEG instead of a demo image (shows the rejection path)")
+    parser.add_argument("--stream", action="store_true", help="Capture continuously (see --interval / --count)")
+    parser.add_argument("--interval", type=float, default=5.0, help="Seconds between captures in --stream mode (default 5)")
+    parser.add_argument("--count", type=int, default=0, help="Captures in --stream mode (default 0 = until Ctrl+C)")
     parser.add_argument("--api-url", default=DEFAULT_API_URL, help=f"Default: {DEFAULT_API_URL}")
     parser.add_argument("--device-id", default=DeviceProfile().device_id)
     args = parser.parse_args()
 
     if args.all and args.image_id:
         parser.error("--all and --image-id are mutually exclusive")
+    if args.stream and args.all:
+        parser.error("--stream and --all are mutually exclusive")
+    if args.file and not args.upload:
+        parser.error("--file requires --upload")
+    if args.interval <= 0 or args.count < 0:
+        parser.error("--interval must be > 0 and --count >= 0")
 
     profile = DeviceProfile(device_id=args.device_id)
     simulator = CervicalImagingDeviceSimulator(profile, api_url=args.api_url)
 
+    if args.file:
+        event = simulator.capture(args.image_id)
+        print(f"[{profile.device_id}] Uploading external file {args.file} ...")
+        try:
+            print(simulator.upload_to_api(event, args.file))
+        except RuntimeError as exc:
+            print(f"[{profile.device_id}] Server refused: {exc}")
+        return
+
+    if args.stream:
+        simulator.stream(interval=args.interval, count=args.count, upload=args.upload, image_id=args.image_id)
+        return
+
     image_ids = list(DEMO_IMAGES.keys()) if args.all else [args.image_id]
     for image_id in image_ids:
-        simulator.run_one(image_id)
+        simulator.run_one(image_id, upload=args.upload)
         print()
 
 

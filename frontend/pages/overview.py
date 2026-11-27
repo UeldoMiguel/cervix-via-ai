@@ -186,7 +186,7 @@ _STANDARDS_COMPLIANCE: list[tuple[str, str, str, str]] = [
     ("check_circle", "#2E7D32", "LGPD",
      "Yes, and the jurisdictionally correct framework — this is a "
      "Brazilian academic project, and cervical screening images/findings "
-     "are \"dado pessoal sensível\" under LGPD Art. 5, XIII [6]. Addressed "
+     "are \"dado pessoal sensível\" under LGPD Art. 5, II [6]. Addressed "
      "throughout: docs/privacy.md plus a privacy note on every page "
      "handling patient data (Capture & Assess, Data Acquisition, DICOM "
      "Conversion, Transmission, Specialist Evaluation, Results, Image "

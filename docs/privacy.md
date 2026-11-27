@@ -8,7 +8,7 @@ use case") and by the grading rubric's interoperability-and-privacy line.
 ## Data classification
 
 Cervical VIA images and any derived findings are **sensitive personal
-health data** under LGPD (Art. 5, XIII — "dado pessoal sensível," health
+health data** under LGPD (Art. 5, II — "dado pessoal sensível," health
 data) and would be under HIPAA/GDPR equivalents. This project's demo data
 is the public, de-identified IARC Cervical Cancer Image Bank — **genuine
 clinical images of real patients**, not synthetic or fabricated ones. What

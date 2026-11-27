@@ -90,3 +90,6 @@ data/roi_auto/*.png
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Device uploads received by POST /devices/captures (copies of demo images; never commit)
+data/uploads/

@@ -86,7 +86,7 @@ def page() -> None:
         privacy_note(
             "Privacy (LGPD/HIPAA): the clinical note field below is free "
             "text — treat it as protected health information (LGPD Art. 5, "
-            "XIII; HIPAA PHI) and avoid entering real patient-identifying "
+            "II; HIPAA PHI) and avoid entering real patient-identifying "
             "details. See docs/privacy.md."
         )
 
@@ -225,7 +225,7 @@ def _render_form(
         note = ui.textarea(
             label="Append clinical context",
             placeholder="e.g. colposcopy correlation, biopsy plan, patient "
-            "history, cytopathologic exam",
+            "history, VIA findings",
         ).classes("w-full").props("dense")
 
         with ui.row().classes("gap-2 mt-3"):
