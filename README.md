@@ -8,7 +8,7 @@
 > clinician must independently review against the image before any clinical
 > decision. It is not a certified medical device (no ANVISA / FDA approval).
 
-## Course context
+## 🎓 Course context
 
 Implementation project for **Applied Computing in Healthcare**, Postgraduate
 Program in Applied Computing, Vale do Rio dos Sinos University (Unisinos),
@@ -16,7 +16,7 @@ São Leopoldo, 2026.
 
 Team: Caio Ternus, Henrique Bohn, Miguel Plentz.
 
-## Health problem
+## 🩺 Health problem
 
 Cervical cancer is a major public-health problem, especially in low- and
 middle-income countries, and screening is the main tool for early detection
@@ -30,7 +30,7 @@ Cervix-VIA AI explores how an AI classifier, visual explanations and
 standards-based data exchange can support the person doing the VIA exam —
 always leaving the decision to the clinician.
 
-## What it does
+## ⚙️ What it does
 
 The system covers a six-step clinical pathway, from image capture to the
 report returned to the health unit:
@@ -63,7 +63,7 @@ Main features:
 - **Persistence** in SQLite (one `examinations` table) with a traceable
   record of each AI result and each specialist decision.
 
-## Architecture
+## 🏗️ Architecture
 
 ![End-to-end architecture of Cervix-VIA AI](docs/images/architecture.jpg)
 
@@ -86,7 +86,7 @@ The API and the dashboard are independent processes on fixed, exclusive
 ports (8085 and 8080), so either one can be restarted or tested on its own.
 More detail: [`docs/architecture.md`](docs/architecture.md).
 
-### Request lifecycle (data pipeline)
+### 🔄 Request lifecycle (data pipeline)
 
 ```
 device_simulator  --POST /predict {image_id, device_id}-->  FastAPI
@@ -101,7 +101,7 @@ POST /examinations/{exam_id}/review -> UPDATE specialist_* columns (AI result un
 GET /results/{exam_id}            -> AI assessment + specialist decision for the health unit
 ```
 
-## How the IoT component works
+## 📡 How the IoT component works
 
 The clinical signal in VIA is an image, so the IoHT device in this project
 is an image-acquisition device, not a wearable. No real cervicography
@@ -148,7 +148,7 @@ Example streaming run with image upload:
 [cervicam-sim-01] Summary: 4 ok, 0 failed, mean 393 ms, labels {'negative_or_low_grade': 4}
 ```
 
-## How the AI component works
+## 🧠 How the AI component works
 
 - **Model:** EfficientNet-B4 pre-trained on ImageNet, with a two-layer head
   (Dropout, Linear 256, ReLU, Dropout, Linear 1). It was trained on 384x384
@@ -169,18 +169,10 @@ Example streaming run with image upload:
   Eigen-CAM (control) and their consensus. A Grad-CAM++ map also places the
   bounding box, restricted to tissue so it does not anchor on the speculum
   or the image border.
-- **Evaluation:** see [Model and data](#model-and-data) and
+- **Evaluation:** see [Model and data](#-model-and-data) and
   [`docs/model-card.md`](docs/model-card.md).
 
-![XAI multi-method panel for demo image AAFQ5](docs/images/xai_panel_AAFQ5.jpg)
-
-*Example XAI panel for demo image AAFQ5 (high-grade), produced with the
-research XAI tool used to curate the demo set (Grad-CAM++, Score-CAM,
-Eigen-CAM, Integrated Gradients, acetowhite analysis and the manual ROI).
-It runs on the full, uncropped frame, so its P(high-grade) differs from the
-dashboard's classification, which uses the ROI-cropped input.*
-
-## Technologies
+## 🧰 Technologies
 
 | Area | Tools |
 |---|---|
@@ -193,7 +185,7 @@ dashboard's classification, which uses the ROI-cropped input.*
 | Storage | SQLite (standard-library `sqlite3`) |
 | Device simulator | `requests` |
 
-## Project structure
+## 📁 Project structure
 
 ```
 cervix-via-ai/
@@ -225,7 +217,7 @@ cervix-via-ai/
 └── requirements.txt
 ```
 
-## Installation
+## 💻 Installation
 
 Requirements: Python 3.14, and ideally an NVIDIA GPU (CPU works, just slower).
 Developed and tested on Windows 10; the Python code is not Windows-specific,
@@ -244,7 +236,7 @@ pip install -r requirements.txt
 install the CPU wheels of `torch` / `torchvision` instead; the code falls back
 to CPU automatically.
 
-### Model checkpoint
+### 📦 Model checkpoint
 
 The weights (about 69 MB) are **not stored in this repository**. Place the
 frozen baseline checkpoint at:
@@ -258,7 +250,7 @@ Its origin, training configuration and caveats are documented in
 [`docs/model-card.md`](docs/model-card.md). Without it, the API cannot
 classify images.
 
-## Running
+## ▶️ Running
 
 Start the API (fixed port 8085; fails with a clear error if the port is taken):
 
@@ -287,7 +279,7 @@ desktop shortcut.
 | `CERVIX_VIA_API_URL` | read from `.runtime/api_port.txt` | Override the API address used by the dashboard |
 | `STORAGE_SECRET` | `cervix-via-ai-dev` | NiceGUI session secret. The default is a development placeholder: set your own for anything beyond local use. |
 
-## Usage examples
+## 🧪 Usage examples
 
 Interactive API docs: http://127.0.0.1:8085/docs
 
@@ -323,7 +315,7 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
 
 `evaluate_system.py` creates new examinations in the local database.
 
-## Model and data
+## 📊 Model and data
 
 - **Dataset:** IARC Cervical Cancer Image Bank, VIA subset (after acetic
   acid): 293 images from 196 cases (172 negative / low-grade, 121 high-grade
@@ -339,7 +331,7 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
   signal, not a validated clinical performance claim. Details in
   [`docs/model-card.md`](docs/model-card.md).
 
-## Limitations
+## ⚠️ Limitations
 
 - Small dataset; binary classification only; no prospective or multicenter validation.
 - Labels are provisional impressions, not confirmed histopathology.
@@ -357,7 +349,7 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
   (see [`docs/privacy.md`](docs/privacy.md)); not suitable for real patient data.
 - Single model, single checkpoint: no versioning, redundancy or drift monitoring.
 
-## Privacy and ethics
+## 🔒 Privacy and ethics
 
 The images are real, de-identified photographs from a public research
 dataset, identified only by the dataset's own pseudonymous ids. No new
@@ -366,7 +358,7 @@ repository**: `.gitignore` only allows the 12 registered demo images and
 ignores local databases, logs and generated outputs. LGPD / HIPAA
 considerations are discussed in [`docs/privacy.md`](docs/privacy.md).
 
-## License and third-party material
+## 📜 License and third-party material
 
 No open-source license has been chosen yet, so all rights are reserved by the
 authors until one is added. The demo images come from the IARC Cervical
@@ -374,14 +366,14 @@ Cancer Image Bank and remain subject to its own terms of use. `ai/vendor/`
 contains a copy of code from the authors' dissertation project, included for
 this course prototype (see `ai/vendor/PROVENANCE.md`).
 
-## Contributing
+## 🤝 Contributing
 
 This is a course project maintained by its team. If it is opened to others:
 fork, create a branch, keep the non-diagnostic disclaimers intact, do not add
 real patient data, and run `python tests/test_inference_smoke.py` before
 opening a pull request.
 
-## Acknowledgements
+## 🙏 Acknowledgements
 
 Course "Applied Computing in Healthcare", Unisinos Postgraduate Program in
 Applied Computing, and the IARC for the Cervical Cancer Image Bank.
