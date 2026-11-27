@@ -9,7 +9,7 @@ and by the grading rubric's interoperability-and-privacy line.
 Cervical VIA images and any derived findings are **sensitive personal
 health data** under LGPD (Art. 5, II — "dado pessoal sensível," health
 data) and would be under HIPAA/GDPR equivalents. This project's demo data
-is the public, de-identified IARC Cervical Cancer Image Bank — **genuine
+is the de-identified IARC Cervical Cancer Image Bank — **genuine
 clinical images of real patients**, not synthetic or fabricated ones. What
 is **not** true: that this project collected new patient data itself, or
 that a new real patient was ever imaged, consented, or identified *for this
@@ -27,7 +27,7 @@ reuses that data, de-identified, exactly as published.
 | Prediction label, confidence, bounding box | Free-text clinical notes |
 
 `data/demo/` — the only images this repo ever processes — is a small,
-deliberately curated subset of a public research dataset (see
+deliberately curated subset of a research dataset (see
 `data/demo/README.md`); `.gitignore` blocks anything else dropped into that
 folder from being committed by accident.
 
