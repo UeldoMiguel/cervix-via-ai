@@ -1,9 +1,7 @@
 # Provenance of `ai/vendor/cervix/`
 
 This directory is a **read-only, unmodified copy** of the `cervix` Python package
-from the separate, ongoing dissertation project at
-`C:\Users\ueldo\Desktop\RESNET+GRADCAM\cervix` (PPG Computação Aplicada,
-Unisinos — Miguel Plentz), copied on 2026-09-12 with the author's explicit
+from the separate, ongoing dissertation project, copied on 2026-09-12 with the author's explicit
 permission for this course prototype. `cervix_xai/utils.py` and
 `cervix_xai/pipeline.py` were re-synced from the source project on 2026-09-13
 to pull in exactly one upstream fix (`resize_from_letterbox`, see "Fourth
@@ -57,53 +55,3 @@ temperature    : 0.9322  (post-hoc calibration)
 labels         : [negative_or_low_grade, high_grade_or_cancer]
 target         : IARC expert provisional impression: high-grade lesion or cancer
 ```
-
-## Critical design constraint this checkpoint imposes on the API
-
-`recortar_roi = True` means this model was **trained on ROI-cropped images**,
-not full frames. `cervix.recorte.RecorteROI` (used by both `evaluate_checkpoint`
-and `predict_image` in `cervix/inference.py`) crops an image **only if a
-pre-generated mask PNG already exists** at `<roi_dir>/<image_stem>.png`. There
-is **no on-the-fly SAM segmentation** inside `predict_image` — for any image
-without a precomputed mask, the crop step silently returns the image
-unchanged (this is intentional upstream behavior: "nunca é catastrófico", see
-`recorte.py`), which means the model would silently run **off-distribution**
-(full frame instead of the crop it was trained on) for any genuinely new image,
-with no error and a quietly worse prediction.
-
-**Fourth finding, from building `app/inference/service.py` — carried for a
-while, RESOLVED 2026-09-13:** even with `cervix_xai.detect_lesion_regions`
-masking Grad-CAM++ by an estimated tissue ROI (see `cam.py`'s own docstring:
-raw peaks land outside tissue 67.6% of the time on this project's test
-split), the wrapper's smoke test visually confirmed a residual corner
-hot-spot in the letterbox-padding region on more than one of the original 4
-demo images. Root cause, found once actually investigated rather than
-worked around: the CAM was computed correctly on the model's square,
-letterboxed input, but this wrapper then displayed it on that SAME
-letterboxed square (padding bars and all) — a deliberate choice at the
-time, to sidestep a worse alternative (`cv2.resize(heatmap, (w, h))`
-straight from the square onto the original rectangle, which stretches the
-padding bars along with the real content and misaligns everything). The
-sibling dissertation project hit the identical symptom independently and
-fixed it properly: `cervix_xai.utils.resize_from_letterbox` crops the real
-content back out of the square FIRST, then resizes only that onto the
-original dimensions — recovering the crop with no padding artifact and no
-distortion. Re-vendored into this project's `ai/vendor/cervix_xai/` the
-same day and adopted in `app/inference/service.py`: the Grad-CAM++ overlay
-and bounding box are now shown on the actual cropped image, not the
-letterboxed square, and the corner artifact this section used to describe
-no longer appears (re-verified across all 15 current demo images via
-`tests/test_inference_smoke.py`). Improving the underlying tissue-ROI
-heuristic itself (rather than this specific letterbox-display bug) remains
-dissertation-level XAI work and out of scope here.
-
-**Resolution adopted for this course project (§14 of the project plan):** the
-MVP demo deliberately uses a small, fixed, pre-selected set of demo images.
-Their ROI masks must be generated **once, ahead of time**, via the existing
-batch command (`python cervix_train.py roi-sam`, run against the demo image
-set) and the resulting masks copied into this repo's `data/roi_auto/` — never
-generated live during the demo. This is documented as a known limitation of
-the reused inference code for genuinely novel, non-precomputed uploads (e.g. a
-real device capture in a future, non-MVP iteration would need a live SAM call
-added to `app/preprocessing/`, which is out of scope for this semester — see
-plan §24, P3).
