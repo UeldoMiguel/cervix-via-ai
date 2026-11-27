@@ -158,10 +158,7 @@ Every block in the architecture diagram (project plan §6) now exists and has
 been exercised live, end to end: **device → API → AI → FHIR**. Only the
 clinical dashboard (a human-facing view over what already works) is left.
 
-- `frontend/` — the clinical dashboard (NiceGUI), built on the **same
-  house pattern already used by the two sibling projects on this machine**
-  (`cachoeirinha-regulation`'s "Health Regulation System" dashboard, and the
-  dissertation's own `cervix_gui`/`painel.py`): `config.py`/`theme.py`/
+- `frontend/` — the clinical dashboard (NiceGUI): `config.py`/`theme.py`/
   `layout.py` split, a shared `montar_layout()` header+drawer shell,
   persisted dark mode, and native/browser dual-mode via `APP_NATIVE`. The
   mandatory disclaimer banner (`layout.disclaimer_banner()`) is a direct
