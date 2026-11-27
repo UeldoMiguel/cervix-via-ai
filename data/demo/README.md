@@ -8,30 +8,32 @@ Examination History after a switch.
 
 ## Set for the `best` model (2026-09-27_2242, threshold 0.40, no ROI crop)
 
-**For evaluation, chosen for optimized results:** all 12 come from that
-model's **training** patients, so their probabilities are optimistic, not a
-held-out estimate. Rule: IARC "After acetic acid" images with `Adequacy:
-Adequate`, one image per patient, scored by `app.inference.assess_image`;
-the 6 highest-P `high_grade_or_cancer` images and the 6 lowest-P
-`negative_or_low_grade` images (`AAEW1`, P=0.282, skipped as leukoplakia
-rather than normal). At threshold 0.40 every predicted label matches the
-image's annotation (12/12). ROI masks are in `../roi_auto/` (used by the
-overlays, not by this model's classification).
+**For evaluation, chosen for correct results and XAI agreement:** all 12
+come from that model's **training** patients, so their probabilities are
+optimistic, not a held-out estimate. Candidates: IARC "After acetic acid"
+images with `Adequacy: Adequate`, one per patient, correct at 0.40 with
+margin (high-grade P >= 0.55, normal P <= 0.33): 39 high-grade and 27
+normal. Each was run through `cervix_xai.explain_image` (as in the XAI
+panel), and the 6 per class with the best agreement were kept: mean and
+minimum Dice between Grad-CAM++, Grad-CAM and Eigen-CAM, minus the share of
+CAM outside the ROI (plus, for high-grade, the share of the consensus map
+on CIELAB acetowhite epithelium). Every predicted label matches the
+annotation (12/12). `AAGF1` is also in the baseline set.
 
-| File | Case | Annotation | P(high-grade) | Label @0.40 |
-|---|---|---|---|---|
-| `AAFQ5.jpg` | iarc_case_159 | high_grade_or_cancer (Type 3 TZ; suspicion of invasive SCC) | 0.852 | high_grade_or_cancer |
-| `AABM5.jpg` | iarc_case_118 | high_grade_or_cancer (Type 2 TZ; HSIL) | 0.835 | high_grade_or_cancer |
-| `AABY1.jpg` | iarc_case_143 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.802 | high_grade_or_cancer |
-| `AACS6.jpg` | iarc_case_151 | high_grade_or_cancer (Type 3 TZ; suspicion of early invasive SCC) | 0.789 | high_grade_or_cancer |
-| `AABS06.jpg` | iarc_case_120 | high_grade_or_cancer (Type 2 TZ; HSIL) | 0.787 | high_grade_or_cancer |
-| `AADX2.jpg` | iarc_case_144 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.760 | high_grade_or_cancer |
-| `AAFX3.jpg` | iarc_case_054 | negative_or_low_grade (Type 1 TZ; normal) | 0.259 | negative_or_low_grade |
-| `AAAV0.jpg` | iarc_case_070 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.269 | negative_or_low_grade |
-| `AAIS1.jpg` | iarc_case_026 | negative_or_low_grade (Type 3 TZ; normal) | 0.277 | negative_or_low_grade |
-| `AAHE.jpg` | iarc_case_014 | negative_or_low_grade (Type 1 TZ; normal) | 0.280 | negative_or_low_grade |
-| `AAGB5.jpg` | iarc_case_009 | negative_or_low_grade (Type 1 TZ; normal) | 0.282 | negative_or_low_grade |
-| `AAFD1.jpg` | iarc_case_044 | negative_or_low_grade (Type 1 TZ; normal) | 0.288 | negative_or_low_grade |
+| File | Case | Annotation | P(high-grade) | XAI Dice (mean of 3 pairs) | CAM outside ROI |
+|---|---|---|---|---|---|
+| `AABY1.jpg` | iarc_case_143 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.802 | 0.88 | 0.13 |
+| `AABU6.jpg` | iarc_case_107 | high_grade_or_cancer (Type 1 TZ; HSIL, congenital TZ) | 0.556 | 0.72 | 0.04 |
+| `AABV3.jpg` | iarc_case_110 | high_grade_or_cancer (Type 1 TZ; HSIL) | 0.589 | 0.60 | 0.28 |
+| `AADW3.jpg` | iarc_case_153 | high_grade_or_cancer (Type 3 TZ; suspicion of SCC) | 0.684 | 0.46 | 0.10 |
+| `AAHU6.jpg` | iarc_case_138 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.599 | 0.49 | 0.16 |
+| `AACX3.jpg` | iarc_case_196 | high_grade_or_cancer (HSIL recurrence after LLETZ) | 0.701 | 0.56 | 0.09 |
+| `AAIR2.jpg` | iarc_case_023 | negative_or_low_grade (Type 1 TZ; normal) | 0.314 | 0.88 | 0.11 |
+| `AAAV0.jpg` | iarc_case_070 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.269 | 0.91 | 0.25 |
+| `AAAT3.jpg` | iarc_case_068 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.322 | 0.63 | 0.09 |
+| `AAGB5.jpg` | iarc_case_009 | negative_or_low_grade (Type 1 TZ; normal) | 0.282 | 0.67 | 0.13 |
+| `AAFL2.jpg` | iarc_case_048 | negative_or_low_grade (Type 1 TZ; normal) | 0.289 | 0.79 | 0.29 |
+| `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade (Type 1 TZ; normal) | 0.303 | 0.73 | 0.34 |
 
 ## Set for the `baseline` model (2026-09-07_1939, threshold 0.38)
 

@@ -76,29 +76,32 @@ BASELINE_DEMO_IMAGES: dict[str, DemoImage] = {
 }
 
 #: Demo set used with the `best` model (2026-09-27_2242, threshold 0.40).
-#: For evaluation: all 12 come from that model's TRAINING patients and were
-#: chosen for the most confident correct results (Adequacy "Adequate", one
-#: image per patient): the 6 highest-P high-grade images and the 6 lowest-P
-#: normal images (AAEW1, P=0.282, skipped as leukoplakia rather than normal).
-#: Their probabilities are therefore optimistic, not a held-out estimate.
-#: P values below are from app.inference.assess_image (no ROI crop, 4-view TTA).
+#: For evaluation: all 12 come from that model's TRAINING patients, so their
+#: probabilities are optimistic, not a held-out estimate. Rule: Adequacy
+#: "Adequate", one image per patient, correct at 0.40 with margin (high-grade
+#: P >= 0.55, normal P <= 0.33); among those 66 candidates, the 6 per class
+#: with the best XAI agreement: mean and minimum Dice between Grad-CAM++,
+#: Grad-CAM and Eigen-CAM, minus out-of-ROI leakage (plus, for high-grade,
+#: the share of the consensus map on CIELAB acetowhite epithelium).
+#: P values below are from app.inference.assess_image (no ROI crop, 4-view
+#: TTA); "XAI Dice" is the mean pairwise Dice of the three CAM methods.
 BEST_DEMO_IMAGES: dict[str, DemoImage] = {
     d.image_id: d
     for d in [
         # -- high_grade_or_cancer (6) --
-        DemoImage("AAFQ5", "iarc_case_159", "high_grade_or_cancer", "Strongest positive (P=0.85)"),
-        DemoImage("AABM5", "iarc_case_118", "high_grade_or_cancer", "Clear positive, HSIL (P=0.84)"),
-        DemoImage("AABY1", "iarc_case_143", "high_grade_or_cancer", "Clear positive, HSIL (P=0.80)"),
-        DemoImage("AACS6", "iarc_case_151", "high_grade_or_cancer", "Clear positive, suspected early invasive carcinoma (P=0.79)"),
-        DemoImage("AABS06", "iarc_case_120", "high_grade_or_cancer", "Clear positive, HSIL (P=0.79)"),
-        DemoImage("AADX2", "iarc_case_144", "high_grade_or_cancer", "Clear positive, HSIL (P=0.76)"),
+        DemoImage("AABY1", "iarc_case_143", "high_grade_or_cancer", "Best XAI agreement, HSIL (P=0.80, XAI Dice 0.88)"),
+        DemoImage("AABU6", "iarc_case_107", "high_grade_or_cancer", "HSIL, lowest CAM leakage (P=0.56, XAI Dice 0.72)"),
+        DemoImage("AABV3", "iarc_case_110", "high_grade_or_cancer", "HSIL, CAM on acetowhite (P=0.59, XAI Dice 0.60)"),
+        DemoImage("AADW3", "iarc_case_153", "high_grade_or_cancer", "Suspected carcinoma (P=0.68, XAI Dice 0.46)"),
+        DemoImage("AAHU6", "iarc_case_138", "high_grade_or_cancer", "HSIL (P=0.60, XAI Dice 0.49)"),
+        DemoImage("AACX3", "iarc_case_196", "high_grade_or_cancer", "HSIL recurrence after LLETZ (P=0.70, XAI Dice 0.56)"),
         # -- negative_or_low_grade (6) --
-        DemoImage("AAFX3", "iarc_case_054", "negative_or_low_grade", "Strongest negative (P=0.26)"),
-        DemoImage("AAAV0", "iarc_case_070", "negative_or_low_grade", "Clear negative, normal with candida (P=0.27)"),
-        DemoImage("AAIS1", "iarc_case_026", "negative_or_low_grade", "Clear negative, normal (P=0.28)"),
-        DemoImage("AAHE", "iarc_case_014", "negative_or_low_grade", "Clear negative, normal (P=0.28)"),
-        DemoImage("AAGB5", "iarc_case_009", "negative_or_low_grade", "Clear negative, normal (P=0.28)"),
-        DemoImage("AAFD1", "iarc_case_044", "negative_or_low_grade", "Clear negative, normal (P=0.29)"),
+        DemoImage("AAIR2", "iarc_case_023", "negative_or_low_grade", "Best XAI agreement, normal (P=0.31, XAI Dice 0.88)"),
+        DemoImage("AAAV0", "iarc_case_070", "negative_or_low_grade", "Normal with candida (P=0.27, XAI Dice 0.91)"),
+        DemoImage("AAAT3", "iarc_case_068", "negative_or_low_grade", "Normal with candida (P=0.32, XAI Dice 0.63)"),
+        DemoImage("AAGB5", "iarc_case_009", "negative_or_low_grade", "Normal (P=0.28, XAI Dice 0.67)"),
+        DemoImage("AAFL2", "iarc_case_048", "negative_or_low_grade", "Normal (P=0.29, XAI Dice 0.79)"),
+        DemoImage("AAGF1", "iarc_case_012", "negative_or_low_grade", "Normal (P=0.30, XAI Dice 0.73)"),
     ]
 }
 

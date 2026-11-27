@@ -44,18 +44,18 @@ EXPECTED_BASELINE = {
 # Same, for the `best` model (2026-09-27_2242, threshold 0.40, no ROI crop)
 # on its own 12-image demo set (BEST_DEMO_IMAGES in app/demo_registry.py).
 EXPECTED_BEST = {
-    "AAFQ5": (0.8522, "high_grade_or_cancer"),
-    "AABM5": (0.8350, "high_grade_or_cancer"),
     "AABY1": (0.8022, "high_grade_or_cancer"),
-    "AACS6": (0.7894, "high_grade_or_cancer"),
-    "AABS06": (0.7872, "high_grade_or_cancer"),
-    "AADX2": (0.7603, "high_grade_or_cancer"),
-    "AAFX3": (0.2590, "negative_or_low_grade"),
+    "AABU6": (0.5558, "high_grade_or_cancer"),
+    "AABV3": (0.5894, "high_grade_or_cancer"),
+    "AADW3": (0.6839, "high_grade_or_cancer"),
+    "AAHU6": (0.5989, "high_grade_or_cancer"),
+    "AACX3": (0.7012, "high_grade_or_cancer"),
+    "AAIR2": (0.3142, "negative_or_low_grade"),
     "AAAV0": (0.2691, "negative_or_low_grade"),
-    "AAIS1": (0.2765, "negative_or_low_grade"),
-    "AAHE": (0.2796, "negative_or_low_grade"),
+    "AAAT3": (0.3217, "negative_or_low_grade"),
     "AAGB5": (0.2816, "negative_or_low_grade"),
-    "AAFD1": (0.2879, "negative_or_low_grade"),
+    "AAFL2": (0.2890, "negative_or_low_grade"),
+    "AAGF1": (0.3030, "negative_or_low_grade"),
 }
 
 # The test follows the active model (CERVIX_MODEL, app/paths.py); only the
