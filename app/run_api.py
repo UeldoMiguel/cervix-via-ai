@@ -8,10 +8,8 @@ socket itself via `portutil.bind_exclusive_socket()` and hands that exact
 socket to uvicorn, so there's no separate check-then-bind gap a second
 process could win in between.
 
-Not 8000: that port turned out to already be one of the user's other,
-unrelated desktop apps' own port on this machine (see the "sibling project
-ports" reference) — 8085 is the next free slot in that same registry, kept
-exclusive to this project alone.
+Not 8000: that port turned out to be already taken by another, unrelated
+app on this machine — 8085 is kept exclusive to this project alone.
 
 The port actually used is written to .runtime/api_port.txt so the dashboard
 (frontend/config.py) and the device simulator can find the API without the

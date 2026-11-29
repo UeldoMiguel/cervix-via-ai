@@ -1,8 +1,7 @@
 """Generate the app icon: a neural network feeding a chain-link (data
 exchange) symbol — Deep Learning + Interoperability, the two architectural
 pillars this project actually adds structure around (the AI classifies, FHIR
-lets that result travel). Same pattern as the sibling cachoeirinha-regulation
-project's scripts/make_icon.py (pure Pillow, deterministic), palette matches
+lets that result travel). Pure Pillow, deterministic; palette matches
 this project's own brand (frontend/config.py: ACCENT/ACCENT_SOFT, and the
 wine background used across the slide deck/dashboard header).
 
@@ -30,8 +29,7 @@ WHITE = (255, 255, 255)
 
 
 def _bg(img: Image.Image) -> None:
-    """Vertical wine -> near-black gradient on a rounded square, same
-    construction as the sibling icon's gradient background."""
+    """Vertical wine -> near-black gradient on a rounded square."""
     grad = Image.new("RGB", (1, S))
     for y in range(S):
         t = y / (S - 1)

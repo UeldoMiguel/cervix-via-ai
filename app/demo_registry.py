@@ -84,24 +84,26 @@ BASELINE_DEMO_IMAGES: dict[str, DemoImage] = {
 #: Grad-CAM and Eigen-CAM, minus out-of-ROI leakage (plus, for high-grade,
 #: the share of the consensus map on CIELAB acetowhite epithelium).
 #: P values below are from app.inference.assess_image (no ROI crop, 4-view
-#: TTA); "XAI Dice" is the mean pairwise Dice of the three CAM methods.
+#: TTA); "XAI Dice" is the mean pairwise Dice of the four CAM methods
+#: (Grad-CAM++, Grad-CAM, HiResCAM, Eigen-CAM),
+#: measured with the hand-drawn ROI masks (data/roi_manual).
 BEST_DEMO_IMAGES: dict[str, DemoImage] = {
     d.image_id: d
     for d in [
         # -- high_grade_or_cancer (6) --
-        DemoImage("AABY1", "iarc_case_143", "high_grade_or_cancer", "Best XAI agreement, HSIL (P=0.80, XAI Dice 0.88)"),
-        DemoImage("AABU6", "iarc_case_107", "high_grade_or_cancer", "HSIL, lowest CAM leakage (P=0.56, XAI Dice 0.72)"),
-        DemoImage("AABV3", "iarc_case_110", "high_grade_or_cancer", "HSIL, CAM on acetowhite (P=0.59, XAI Dice 0.60)"),
-        DemoImage("AADW3", "iarc_case_153", "high_grade_or_cancer", "Suspected carcinoma (P=0.68, XAI Dice 0.46)"),
-        DemoImage("AAHU6", "iarc_case_138", "high_grade_or_cancer", "HSIL (P=0.60, XAI Dice 0.49)"),
-        DemoImage("AACX3", "iarc_case_196", "high_grade_or_cancer", "HSIL recurrence after LLETZ (P=0.70, XAI Dice 0.56)"),
+        DemoImage("AABY1", "iarc_case_143", "high_grade_or_cancer", "Best XAI agreement, HSIL (P=0.80, XAI Dice 0.89)"),
+        DemoImage("AABU6", "iarc_case_107", "high_grade_or_cancer", "HSIL, lowest CAM leakage (P=0.56, XAI Dice 0.73)"),
+        DemoImage("AABV3", "iarc_case_110", "high_grade_or_cancer", "HSIL, CAM on acetowhite (P=0.59, XAI Dice 0.61)"),
+        DemoImage("AADW3", "iarc_case_153", "high_grade_or_cancer", "Suspected carcinoma (P=0.68, XAI Dice 0.52)"),
+        DemoImage("AAHU6", "iarc_case_138", "high_grade_or_cancer", "HSIL (P=0.60, XAI Dice 0.52)"),
+        DemoImage("AACX3", "iarc_case_196", "high_grade_or_cancer", "HSIL recurrence after LLETZ (P=0.70, XAI Dice 0.62)"),
         # -- negative_or_low_grade (6) --
-        DemoImage("AAIR2", "iarc_case_023", "negative_or_low_grade", "Best XAI agreement, normal (P=0.31, XAI Dice 0.88)"),
-        DemoImage("AAAV0", "iarc_case_070", "negative_or_low_grade", "Normal with candida (P=0.27, XAI Dice 0.91)"),
-        DemoImage("AAAT3", "iarc_case_068", "negative_or_low_grade", "Normal with candida (P=0.32, XAI Dice 0.63)"),
-        DemoImage("AAGB5", "iarc_case_009", "negative_or_low_grade", "Normal (P=0.28, XAI Dice 0.67)"),
-        DemoImage("AAFL2", "iarc_case_048", "negative_or_low_grade", "Normal (P=0.29, XAI Dice 0.79)"),
-        DemoImage("AAGF1", "iarc_case_012", "negative_or_low_grade", "Normal (P=0.30, XAI Dice 0.73)"),
+        DemoImage("AAIR2", "iarc_case_023", "negative_or_low_grade", "Best XAI agreement, normal (P=0.31, XAI Dice 0.87)"),
+        DemoImage("AAAV0", "iarc_case_070", "negative_or_low_grade", "Normal with candida (P=0.27, XAI Dice 0.92)"),
+        DemoImage("AAAT3", "iarc_case_068", "negative_or_low_grade", "Normal with candida (P=0.32, XAI Dice 0.70)"),
+        DemoImage("AAGB5", "iarc_case_009", "negative_or_low_grade", "Normal (P=0.28, XAI Dice 0.70)"),
+        DemoImage("AAFL2", "iarc_case_048", "negative_or_low_grade", "Normal (P=0.29, XAI Dice 0.83)"),
+        DemoImage("AAGF1", "iarc_case_012", "negative_or_low_grade", "Normal (P=0.30, XAI Dice 0.72)"),
     ]
 }
 

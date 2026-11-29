@@ -49,8 +49,10 @@ ai/checkpoints/*.pt
 # ---- Patient imagery: allowlist only -------------------------------------------
 # Never commit real patient data. data/demo/ holds a deliberately curated,
 # de-identified subset of the public IARC Cervical Cancer Image Bank (see
-# data/demo/README.md). Only the images registered in app/demo_registry.py (12 per model)
-# (and their precomputed ROI masks in data/roi_auto/) are meant to be tracked;
+# data/demo/README.md). Only the 12 images of the ACTIVE (`best`) demo set in
+# app/demo_registry.py, and their hand-drawn ROI masks in data/roi_manual/, are
+# tracked. The baseline set (CERVIX_MODEL=baseline) and the SAM masks in
+# data/roi_auto/ stay local only;
 # anything else dropped into these folders — e.g. a real device capture during
 # testing, or images left over from earlier demo sets — is ignored.
 # To add a new demo image, update demo_registry.py and data/demo/README.md,
@@ -59,19 +61,6 @@ data/demo/*.jpg
 data/demo/*.jpeg
 data/demo/*.png
 data/roi_auto/*.png
-!data/demo/AAFQ5.jpg
-!data/demo/AACV03.jpg
-!data/demo/AACV06.jpg
-!data/demo/AABI3.jpg
-!data/demo/AAEZ3.jpg
-!data/demo/AACG1.jpg
-!data/demo/AAHL3.jpg
-!data/demo/AAIY2.jpg
-!data/demo/AAJB2.jpg
-!data/demo/AAIL3.jpg
-!data/demo/AAGF1.jpg
-!data/demo/AADE0.jpg
-# demo set of the `best` model (2026-09-27_2242), see app/demo_registry.py
 !data/demo/AABY1.jpg
 !data/demo/AABU6.jpg
 !data/demo/AABV3.jpg
@@ -83,29 +72,8 @@ data/roi_auto/*.png
 !data/demo/AAAT3.jpg
 !data/demo/AAGB5.jpg
 !data/demo/AAFL2.jpg
-!data/roi_auto/AAFQ5.png
-!data/roi_auto/AACV03.png
-!data/roi_auto/AACV06.png
-!data/roi_auto/AABI3.png
-!data/roi_auto/AAEZ3.png
-!data/roi_auto/AACG1.png
-!data/roi_auto/AAHL3.png
-!data/roi_auto/AAIY2.png
-!data/roi_auto/AAJB2.png
-!data/roi_auto/AAIL3.png
-!data/roi_auto/AAGF1.png
-!data/roi_auto/AADE0.png
-!data/roi_auto/AABY1.png
-!data/roi_auto/AABU6.png
-!data/roi_auto/AABV3.png
-!data/roi_auto/AADW3.png
-!data/roi_auto/AAHU6.png
-!data/roi_auto/AACX3.png
-!data/roi_auto/AAIR2.png
-!data/roi_auto/AAAV0.png
-!data/roi_auto/AAAT3.png
-!data/roi_auto/AAGB5.png
-!data/roi_auto/AAFL2.png
+!data/demo/AAGF1.jpg
+# demo set of the `best` model (2026-09-27_2242), see app/demo_registry.py
 
 # ---- Editor / OS ---------------------------------------------------------------
 .vscode/
@@ -116,3 +84,18 @@ desktop.ini
 
 # Device uploads received by POST /devices/captures (copies of demo images; never commit)
 data/uploads/
+
+# hand-drawn ROI masks used by the `best` model (app/paths.py ROI_DIR), demo sets only
+data/roi_manual/*.png
+!data/roi_manual/AABY1.png
+!data/roi_manual/AABU6.png
+!data/roi_manual/AABV3.png
+!data/roi_manual/AADW3.png
+!data/roi_manual/AAHU6.png
+!data/roi_manual/AACX3.png
+!data/roi_manual/AAIR2.png
+!data/roi_manual/AAAV0.png
+!data/roi_manual/AAAT3.png
+!data/roi_manual/AAGB5.png
+!data/roi_manual/AAFL2.png
+!data/roi_manual/AAGF1.png

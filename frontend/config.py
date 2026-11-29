@@ -1,23 +1,20 @@
 """Dashboard-only presentation config (colours, menu, API location).
 
-Same split as the sibling course projects (`cachoeirinha-regulation`'s
-Health Regulation System dashboard, and the dissertation's own `cervix_gui`
-panel) — the UI has no hard dependency on the AI/backend stack, only an HTTP
-base URL, per the project plan's own instruction to reuse that pattern (§10,
-§16).
+The UI has no hard dependency on the AI/backend stack, only an HTTP base
+URL (project plan §10, §16).
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-APP_TITLE = "Cervix -VIA AI"
+APP_TITLE = "Cervix - VIA AI"
 APP_SUBTITLE = "Intelligent Digital Health System for Cervical Cancer Screening Using AI and IoHT"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# Accent — distinct from the sibling regulation dashboard's teal (#0E7C86),
-# a magenta befitting a women's-health screening tool. CSS var --cor-accent.
+# Accent — a magenta befitting a women's-health screening tool.
+# CSS var --cor-accent.
 ACCENT = "#AD1457"
 ACCENT_SOFT = "#D81B60"
 
@@ -43,8 +40,7 @@ MENU: list[tuple[str, str, str]] = [
 ]
 
 #: One accent colour per launcher card on the Home screen (`pages/home.py`)
-#: — same idea as the sibling `cachoeirinha-regulation` dashboard's own
-#: `CARD_COLOR`, distinct hues so the grid reads at a glance.
+#: — distinct hues so the grid reads at a glance.
 CARD_COLOR: dict[str, str] = {
     "overview": "#00897B",
     "capture": ACCENT,
@@ -70,8 +66,7 @@ def api_base_url() -> str:
     """Explicit override wins; otherwise read the port app/run_api.py wrote
     (an API_PORT override there changes this too); finally fall back to
     this project's own fixed default, 8085 — not 8000, which turned out to
-    collide with one of the user's other, unrelated desktop apps on this
-    machine (see the "sibling project ports" reference)."""
+    collide with another, unrelated app on this machine."""
     override = os.getenv("CERVIX_VIA_API_URL")
     if override:
         return override
@@ -85,6 +80,5 @@ def api_base_url() -> str:
 
 def is_native() -> bool:
     """True when running as the pywebview desktop window (APP_NATIVE!=0) —
-    same convention as the sibling dashboards, so the same launch habits
-    (double-click shortcut vs. `APP_NATIVE=0` for a browser tab) carry over."""
+    `APP_NATIVE=0` opens a browser tab instead."""
     return os.getenv("APP_NATIVE", "1") not in {"0", "false", "False"}

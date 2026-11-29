@@ -1,8 +1,6 @@
 """Theme: dark/light preference (persisted) + the shared CSS block.
 
-Adapted from the same pattern used in the sibling `cachoeirinha-regulation`
-dashboard's `theme.py` (`.cr-card`/`.cr-banner` there) — renamed to `.cva-*`
-here, same mechanics.
+Shared classes are prefixed `.cva-*` (`.cva-card`, `.cva-banner`, ...).
 """
 from __future__ import annotations
 

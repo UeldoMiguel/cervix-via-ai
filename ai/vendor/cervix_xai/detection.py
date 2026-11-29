@@ -191,7 +191,7 @@ def draw_regions(
         text = f"{rank + 1}: {region['score']:.2f}"
         white = region.get("acetowhite_coverage")
         if show_acetowhite and white is not None and np.isfinite(white):
-            text += f" | AB {white:.0%}"
+            text += f" | AW {white:.0%}"
 
         (tw, th), _ = cv2.getTextSize(text, font, scale, thickness)
         ty = y0 - 6 if y0 - 6 - th > 0 else y1 + th + 6

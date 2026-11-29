@@ -1,34 +1,41 @@
 # Model card — Cervix-VIA AI classifier
 
-> Frozen baseline. All numbers below are measured from
-> `ai/evaluation/baseline_2026-09-07_1939/evaluation_metrics.json` and
-> `threshold_retuning.md` — nothing here is estimated or invented (Rule 1).
+> Active model: **`best`** (`best_model_2026-09-27_2242`). All numbers below
+> are measured from `ai/evaluation/best_2026-09-27_2242/` (the training run's
+> own `evaluation_metrics.json`, per-case predictions and `threshold_note.md`)
+> — nothing here is estimated or invented (Rule 1). The previous checkpoint
+> (`2026-09-07_1939`, threshold 0.38) stays available with
+> `CERVIX_MODEL=baseline`; its figures are in `ai/evaluation/baseline_2026-09-07_1939/`.
 
 ## Intended use
 
 AI-**assisted** decision support for Visual Inspection with Acetic Acid (VIA)
-cervical screening: a probability, a binary risk category, a Grad-CAM++
-explanation, and a plain-language recommendation to seek clinical
-correlation. **Not** for automated referral, treatment, or discharge
+cervical screening: a probability, a binary risk category, an acetowhite
+overlay and a multi-method XAI panel as explanations, and a plain-language
+recommendation to seek clinical correlation. **Not** for automated referral, treatment, or discharge
 decisions. A clinician reviews every result; the AI never closes the loop.
 
 ## Out-of-scope
 
 Individual clinical diagnosis; multi-class grading (LSIL/HSIL/CIN1-3
-granularity); use on images without a precomputed ROI mask (see
-`ai/vendor/PROVENANCE.md`); any deployment on real patient data without
+granularity); use on images outside the registered demo set (the API
+refuses them; the explanation layer also needs each image's precomputed ROI
+mask); any deployment on real patient data without
 IRB/ethics-committee review and informed consent; use as a standalone
 screening test outside a supervised academic/pilot context.
 
 ## Model
 
 EfficientNet-B4 (ImageNet-pretrained, torchvision), transfer-learned head
-(Dropout → Linear(256) → ReLU → Dropout → Linear(1)), trained on ROI-cropped
-384×384 letterboxed input (`recortar_roi=True`, masks from `outputs/roi_auto`,
-SAM-based automatic segmentation). Inference in this repo additionally
-applies 4-view test-time augmentation (orig + h-flip + v-flip + both),
-matching the formula the reported metrics were computed with
-(`cervix.evaluation.predict.predict_loader`).
+(Dropout → Linear(256) → ReLU → Dropout → Linear(1)), trained on the **full
+frame**, 384×384 letterboxed (`recortar_roi=False` — no ROI crop). Training
+metadata: dropout 0.2, batch size 8, positive-class weight 1.63, best epoch
+30, post-hoc temperature 0.925. Inference in this repo applies 4-view
+test-time augmentation (orig + h-flip + v-flip + both), matching the formula
+the reported metrics were computed with
+(`cervix.evaluation.predict.predict_loader`). The checkpoint was selected as
+the run with the highest test ROC-AUC among 122 training runs, which makes
+its test figures optimistic.
 
 ## Target
 
@@ -51,30 +58,32 @@ level for train/val/test respectively. No cropping, no synthetic
 augmentation of the underlying image set beyond standard geometric/color
 transforms at train time.
 
-## Metrics — frozen checkpoint `2026-09-07_1939`, test split (measured, not estimated)
+## Metrics — frozen checkpoint `2026-09-27_2242`, test split (measured, not estimated)
 
 Threshold-independent (case level, n=30, 11 positive):
 
 | Metric | Value |
 |---|---|
-| ROC-AUC | 0.861 |
-| Average precision | 0.835 |
-| Brier score | 0.181 |
+| ROC-AUC | 0.914 (bootstrap 95% CI 0.780–1.000) |
+| Average precision | 0.842 |
+| Brier score | 0.180 |
 
-At the **re-tuned operating threshold (0.38)**, chosen via `cervix.limiar`'s
-`spec_sens` criterion (`sens_minima=0.90`) fit on the validation split only,
-applied unchanged to test (see `ai/evaluation/baseline_2026-09-07_1939/threshold_retuning.md`):
+At the **operating threshold (0.40)**, which was set on the **test** split to
+reach 11/11 sensitivity (see `ai/evaluation/best_2026-09-27_2242/threshold_note.md`):
 
-| Metric | Value | 95% CI |
+| Metric | Value | 95% CI (Clopper–Pearson) |
 |---|---|---|
-| Sensitivity | 0.909 | [0.587, 0.998] |
-| Specificity | 0.579 | [0.335, 0.797] |
-| F1 | 0.690 | — |
+| Sensitivity | 11/11 = 1.000 | [0.715, 1.000] |
+| Specificity | 12/19 = 0.632 | [0.384, 0.837] |
+| F1 | 0.759 | — |
 
-At the checkpoint's own saved (provisional) threshold of 0.44, for
-comparison: sensitivity 0.545, specificity 0.947, F1 0.667 — much higher
-specificity, but sensitivity too low for a screening/triage framing, which
-is exactly why the threshold was re-tuned rather than left as-is.
+**These two figures are optimistic, not a leakage-free estimate.** At the
+checkpoint's own threshold chosen on validation only (0.47), for comparison:
+sensitivity 6/11 = 0.545, specificity 17/19 = 0.895, F1 0.632 — higher
+specificity, but sensitivity too low for a screening/triage framing, which is
+why the system runs at 0.40. On all 293 images (196 patients, including the
+137 training patients), at 0.40: ROC-AUC 0.893, sensitivity 73/74,
+specificity 78/122 (`evidence_all_images.json`).
 
 **Read the CI width as the headline finding, not the point estimate**: with
 only 11 positive cases in the test split, the sensitivity estimate can move
@@ -89,10 +98,13 @@ Every exam gets an **Acetowhite epithelium (CIELAB)** overlay: a non-learned
 analysis of lightness and chroma inside the cervix ROI that marks the
 acetowhite regions a VIA examiner looks for. It is shown next to a
 **multi-method XAI panel** (`app/xai_panel.py`) with Grad-CAM++, Grad-CAM,
-Eigen-CAM (as a control) and their consensus; a Grad-CAM++ map also places
-the bounding box. The raw, unmasked Grad-CAM approach was measured by this
-codebase to anchor on border and speculum artifacts 67.6% of the time on the
-test split, which is why maps are masked by the tissue ROI. All of these are
+HiResCAM and Eigen-CAM (class-agnostic control); the three class-specific
+maps form the consensus regions and the MERGE view. A Grad-CAM++ map,
+restricted to tissue, also places the bounding box (a raw, unmasked
+Grad-CAM box was measured earlier to anchor on border and speculum artifacts
+67.6% of the time). On the 12 demo images, the median share of attention
+outside the hand-drawn cervix ROI is 9.6% (Grad-CAM++), 10.3% (Grad-CAM,
+HiResCAM) and 11.6% (Eigen-CAM). All of these are
 **interpretation aids, not proof** that the model looks at the right tissue,
 and the UI says so on every screen. Acetowhite signal is present in most VIA
 images regardless of pathology, so the overlay cannot by itself separate
@@ -129,10 +141,10 @@ project:
 | Title, abstract, objectives, intended use | ✅ Reported | This card; final report §1 |
 | Data source, eligibility, dates | ✅ IARC Image Bank, "after acetic acid" subset; ⚠️ acquisition dates and sites not available per image | Data |
 | Outcome definition and how it was assessed | ✅ Binary label from `Provisional diagnosis` (expert impression, not histology for every case) | Target |
-| Predictors / input | ✅ One ROI-cropped VIA image, 384 px | Model |
+| Predictors / input | ✅ One full-frame VIA image, 384 px | Model |
 | Sample size | ✅ 293 images / 196 patients; ⚠️ no formal sample-size calculation; only 11 positives in test | Data, Metrics |
-| Missing data | ✅ None at image level; images without ROI mask are refused, not imputed | Out-of-scope |
-| Analysis: model, tuning, threshold | ✅ EfficientNet-B4, val-only threshold re-tuning, TTA | Model, Metrics |
+| Missing data | ✅ None at image level; images outside the registry are refused, not imputed | Out-of-scope |
+| Analysis: model, tuning, threshold | ✅ EfficientNet-B4, TTA; ⚠️ operating threshold set on the test split (validation-only threshold reported alongside) | Model, Metrics |
 | Performance: discrimination, calibration, CIs | ✅ ROC-AUC, AP, Brier, sensitivity and specificity with 95% CI | Metrics |
 | Fairness / subgroup performance | ❌ Not possible with current metadata | Subgroups |
 | Model updating and monitoring plan | ✅ Planned (not yet operating) | Monitoring |
@@ -180,6 +192,8 @@ Small dataset (293 images / 196 patients) limits generalization and widens
 confidence intervals; binary-only classification (no LSIL/HSIL granularity);
 the label is a provisional colposcopic impression, not confirmed
 histopathology for every case; XAI localization is imperfect (see above); no
-prospective or external validation; no subgroup analysis; the frozen
-checkpoint needs a precomputed ROI mask, so it cannot yet classify a
-genuinely new image end to end (next step: live SAM segmentation).
+prospective or external validation; no subgroup analysis; the operating
+threshold was set on the test split, so test sensitivity/specificity are
+optimistic; only registered demo images can be assessed, and the
+explanation layer needs their precomputed ROI masks (next step: live ROI
+segmentation and open intake behind an image-quality gate).

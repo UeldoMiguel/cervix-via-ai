@@ -45,7 +45,7 @@ STAGES: list[tuple[str, str]] = [
     ("cloud_upload", "Ingestion (API)"),
     ("tune", "Preprocessing + ROI crop"),
     ("psychology", "Deep Learning classification"),
-    ("visibility", "Grad-CAM++ explainability"),
+    ("visibility", "Multi-method XAI (4 CAMs + MERGE)"),
     ("description", "FHIR resource generation"),
     ("perm_media", "Data acquisition (archive)"),
     ("burst_mode", "DICOM conversion (Secondary Capture)"),

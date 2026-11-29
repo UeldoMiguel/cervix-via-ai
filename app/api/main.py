@@ -106,6 +106,8 @@ def health() -> HealthResponse:
         image_size=info["image_size"],
         device=info["device"],
         classification_threshold=info["classification_threshold"],
+        active_model=info.get("active_model", "best"),
+        roi_crop=bool(info.get("roi_crop", False)),
     )
 
 
@@ -394,6 +396,15 @@ def get_fhir_patient(patient_id: str) -> dict:
     return build_patient_bundle(patient_id, records)
 
 
+def _latest_capture_time(image_id: str) -> str | None:
+    """Capture time of the most recent exam of `image_id` (None if never
+    captured) — the DICOM study date, and the seed of its stable Unique Identifiers (UIDs)."""
+    for record in database.list_examinations(limit=1000):
+        if record.image_id == image_id:
+            return record.created_at
+    return None
+
+
 @app.get("/dicom/{image_id}")
 def get_dicom(image_id: str) -> Response:
     """A real, on-demand DICOM Secondary Capture built from the archive
@@ -404,7 +415,8 @@ def get_dicom(image_id: str) -> Response:
     if demo_image is None or not demo_image.path.exists():
         raise HTTPException(status_code=404, detail=f"Unknown image_id {image_id!r}")
     dcm_bytes, _tags = dicom_convert.build_dicom(
-        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role
+        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role,
+        captured_at=_latest_capture_time(image_id),
     )
     return Response(
         content=dcm_bytes,
@@ -422,7 +434,8 @@ def get_dicom_tags(image_id: str) -> dict[str, str]:
     if demo_image is None or not demo_image.path.exists():
         raise HTTPException(status_code=404, detail=f"Unknown image_id {image_id!r}")
     _dcm_bytes, tags = dicom_convert.build_dicom(
-        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role
+        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role,
+        captured_at=_latest_capture_time(image_id),
     )
     return tags
 
@@ -437,7 +450,8 @@ def get_dicom_preview(image_id: str) -> Response:
     if demo_image is None or not demo_image.path.exists():
         raise HTTPException(status_code=404, detail=f"Unknown image_id {image_id!r}")
     dcm_bytes, _tags = dicom_convert.build_dicom(
-        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role
+        demo_image.path, image_id=image_id, case_id=demo_image.case_id, role=demo_image.role,
+        captured_at=_latest_capture_time(image_id),
     )
     png_bytes = dicom_convert.render_preview_png(dcm_bytes)
     return Response(content=png_bytes, media_type="image/png")

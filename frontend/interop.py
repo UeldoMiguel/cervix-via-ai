@@ -1,9 +1,6 @@
 """Interoperability sections rendered at the bottom of every pertinent page
-— same five-accordion pattern as the sibling `cachoeirinha-regulation`
-dashboard's own `snippets.py` (Interoperability layers, JSON payload, XML
-payload, REST example, Data transmission code example), one real
-difference: that project hand-writes one static, synthetic ("pat-1a2b3c")
-example per route. This module has nothing to hand-write from — every
+— five accordions (Interoperability layers, JSON payload, XML payload, REST
+example, Data transmission code example). Nothing is hand-written — every
 payload/REST/code block below is generated live from whatever this
 deployment's own API actually returns for a real, currently-stored exam
 (`api_client`, the same thin HTTP client every other page uses), and is
@@ -143,8 +140,7 @@ def json_to_fhir_xml(resource: dict[str, Any]) -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────
-# Interoperability layers — genuinely this project's own choices (not the
-# sibling dashboard's RNDS/JWT/CBO ones, which don't apply here).
+# Interoperability layers — this project's own choices.
 # ─────────────────────────────────────────────────────────────────────────
 _SYNTACTIC = (
     "HL7 FHIR R4 resources as plain JSON over REST (FastAPI/Uvicorn) — "
@@ -163,7 +159,7 @@ _SEMANTIC_BY_ROUTE = {
                 "UCUM-coded Quantities (code \"1\", i.e. a dimensionless probability).",
     "/data-acquisition": "Patient.identifier is the IARC dataset's own pseudonymous case id "
                          "(e.g. iarc_case_024) — never a real identifier (see docs/privacy.md, §17).",
-    "/dicom": "DICOM PS3.3 Secondary Capture Image IOD (SOP Class 1.2.840.10008.5.1.4.1.1.7) — "
+    "/dicom": "DICOM PS3.3 Secondary Capture Image Information Object Definition (IOD) (Service-Object Pair (SOP) Class 1.2.840.10008.5.1.4.1.1.7) — "
               "the correct DICOM class for a converted photographic image, not a native "
               "modality acquisition (see docs/architecture.md, 'DICOM').",
     "/transmission": "The Bundle carries two Media resources for the same image — image/jpeg "
@@ -182,7 +178,9 @@ _ORGANIZATIONAL = (
     "'Access control' gap) — anyone reaching the port can call every endpoint; "
     "every patient/case id is the IARC dataset's own pseudonymous id, never a "
     "real identity; academic-prototype governance only — no data-sharing "
-    "agreement, ethics-committee approval, or production deployment claimed."
+    "agreement, ethics-committee approval, or production deployment claimed; "
+    "not registered with ANVISA as software as a medical device (RDC "
+    "657/2022) — an academic prototype, not a regulated product."
 )
 
 
@@ -218,8 +216,16 @@ def _rest_example(route: str, record: dict[str, Any] | None, image_id: str) -> s
     exam_id = record["exam_id"]
     if route == "/capture":
         return (
+            "# 1) Reference transport — the device names an archived image\n"
             f"curl -X POST {base}/predict -H \"Content-Type: application/json\" "
-            f"-d '{{\"image_id\": \"{image_id}\", \"device_id\": \"cervicam-sim-dashboard\"}}'"
+            f"-d '{{\"image_id\": \"{image_id}\", \"device_id\": \"cervicam-sim-dashboard\"}}'\n\n"
+            "# 2) Upload transport — the device sends the JPEG bytes + SHA-256\n"
+            f"IMG=data/demo/{image_id}.jpg\n"
+            f"curl -X POST {base}/devices/captures -H \"Content-Type: application/json\" \\\n"
+            "  -d \"{\\\"device_id\\\": \\\"cervicam-sim-01\\\", "
+            "\\\"filename\\\": \\\"capture.jpg\\\", "
+            "\\\"image_base64\\\": \\\"$(base64 -w0 $IMG)\\\", "
+            "\\\"sha256\\\": \\\"$(sha256sum $IMG | cut -d' ' -f1)\\\"}\""
         )
     if route in ("/transmission", "/results"):
         return f"curl {base}/fhir/examinations/{exam_id}"
@@ -228,7 +234,7 @@ def _rest_example(route: str, record: dict[str, Any] | None, image_id: str) -> s
             f"curl {base}/examinations/{exam_id}\n\n"
             f"curl -X POST {base}/examinations/{exam_id}/review \\\n"
             '  -H "Content-Type: application/json" -d \'{\n'
-            '    "specialist_id": "Dr. Raj Kumar",\n'
+            '    "specialist_id": "specialist-01",\n'
             '    "decision": "Confirmed AI finding",\n'
             '    "note": ""\n  }\''
         )
@@ -246,7 +252,10 @@ _CODE_EXAMPLES: dict[str, tuple[str, str]] = {
         'from frontend.config import api_base_url\n\n'
         'sim = CervicalImagingDeviceSimulator(\n'
         '    DeviceProfile(device_id="cervicam-sim-dashboard"), api_url=api_base_url())\n'
-        'record = sim.run_one("AAFQ5")   # captures + POSTs + returns the stored exam\n',
+        'record = sim.run_one("AABY1")   # captures + POSTs a reference (POST /predict)\n'
+        'record = sim.run_one("AABY1", upload=True)\n'
+        '# ^ sends the JPEG bytes base64 + SHA-256 (POST /devices/captures);\n'
+        '#   the server re-hashes them and rejects any mismatch\n',
     ),
     "/data-acquisition": (
         "frontend/pages/data_acquisition.py — the archive listing this page renders",
@@ -268,7 +277,7 @@ _CODE_EXAMPLES: dict[str, tuple[str, str]] = {
     "/evaluation": (
         "frontend/api_client.py — the specialist's write-back",
         'api_client.submit_review(\n'
-        '    exam_id, specialist_id="Dr. Raj Kumar",\n'
+        '    exam_id, specialist_id="specialist-01",\n'
         '    decision="Confirmed AI finding", note="")\n'
         '# -> POST /examinations/{exam_id}/review\n',
     ),
@@ -286,7 +295,7 @@ def render(route: str) -> None:
     `PERTINENT_ROUTES`, right after that page's own content."""
     record, note = _pick_record(route)
     images = api_client.demo_images()
-    image_id = (record["image_id"] if record else images[0]["image_id"]) if (record or images) else "AAFQ5"
+    image_id = (record["image_id"] if record else images[0]["image_id"]) if (record or images) else "AABY1"
 
     with ui.expansion(
         "Interoperability — syntactic · semantic · organizational", icon="account_tree"

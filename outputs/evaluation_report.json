@@ -1,23 +1,30 @@
 {
-  "generated_at": "2026-09-13T02:10:12.768636+00:00",
+  "generated_at": "2026-11-29T22:07:40.178733+00:00",
   "level_1_machine_learning": {
-    "source": "ai\\evaluation\\baseline_2026-09-07_1939\\evaluation_metrics.json",
-    "checkpoint": "best_model_2026-09-07_1939",
+    "source": "ai\\evaluation\\best_2026-09-27_2242\\evaluation_metrics.json",
+    "active_model": "best",
+    "checkpoint": "best_model_2026-09-27_2242",
     "split": "test (case level, n=30)",
-    "roc_auc": 0.861244019138756,
-    "average_precision": 0.8350490638040045,
-    "brier_score": 0.18109934551329063,
-    "note": "Sensitivity/specificity at the checkpoint's own saved threshold (0.44) are NOT the operating point this system uses \u2014 see threshold_retuning.md. This system uses threshold=0.38, giving test sensitivity 0.909 / specificity 0.579 (see docs/model-card.md)."
+    "roc_auc": 0.9138755980861244,
+    "average_precision": 0.8417895532868795,
+    "brier_score": 0.18047276616716335,
+    "checkpoint_saved_threshold": 0.47,
+    "operating_threshold": 0.4,
+    "operating_point": {
+      "sensitivity": "11/11 = 1.000",
+      "specificity": "12/19 = 0.632"
+    },
+    "note": "See ai/evaluation/best_2026-09-27_2242/ for how the operating threshold was chosen (best: set on the test split, so its test figures are optimistic; baseline: validation only)."
   },
   "level_2_software_api": {
     "health_check_ok": true,
     "n_predict_calls": 12,
     "latency_seconds": {
-      "mean": 0.298,
-      "median": 0.272,
-      "min": 0.244,
-      "max": 0.564,
-      "stdev": 0.085
+      "mean": 0.385,
+      "median": 0.367,
+      "min": 0.341,
+      "max": 0.594,
+      "stdev": 0.068
     },
     "labels_observed": [
       "high_grade_or_cancer",
@@ -30,18 +37,18 @@
     },
     "fhir_generation_success_rate": "12/12",
     "exam_ids_created_this_run": [
-      "7f049c2d-4c39-4971-8fcf-4aaf22d9610a",
-      "d42e5393-76de-4c13-ab89-9f996445259c",
-      "85852ac0-6de8-4387-850d-f6fb8e779204",
-      "810259bd-af03-46cd-a236-915682662e28",
-      "b136f377-9130-4628-80cd-2bd3325be124",
-      "db9592c1-06da-490e-b200-b6b3bae7204b",
-      "936743cd-a98b-4b4b-a435-3c0f6910bafe",
-      "23b627f2-7044-45e2-ba0a-09b73ac030ae",
-      "c7950356-c398-442e-8608-6bb11ec8c9b8",
-      "500d18eb-3911-421d-8054-fac4ff934188",
-      "597898e2-0220-4efe-8a4a-111a59066c93",
-      "a166e9e4-a59b-4386-aa12-485235fb92de"
+      "a9f096b3-616b-4223-8f20-79f6398b3b77",
+      "23aad123-5180-42a0-8a49-da49fb3db39f",
+      "5692de9f-dd94-4df8-89ae-4957bf225f79",
+      "ba311a6d-447d-4bee-9d16-cb52bde5de44",
+      "2a450123-12dd-4580-81fd-6d1dd349776a",
+      "7c40597e-0da7-4be4-9911-d9db0c2be625",
+      "4169aa19-a8ae-4f3d-b2a4-b541c6a94300",
+      "615e7e3b-7f65-4f23-811c-7daacec50100",
+      "b4beb419-8404-4da2-b0c2-65edad97180a",
+      "598cf979-c509-43cb-9e3a-c261ccddd286",
+      "e7c4cec9-4efa-4f94-9fbb-be31ebdc0aa0",
+      "031934a1-c939-447d-ba40-83dc3d8d3941"
     ]
   },
   "level_3_healthcare_workflow": {

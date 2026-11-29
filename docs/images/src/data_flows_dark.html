@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;width:1166px;height:395px;font-family:Calibri,Carlito,Arial,sans-serif;color:#E2E4EA}
+table{border-collapse:collapse;width:1162px;margin:2px;font-size:16px}
+th{background:#3A1E48;color:#fff;text-align:left;font-weight:bold;height:56px;padding:0 10px;border-right:1px solid #000}
+td{height:57.5px;padding:0 10px;border-right:1px solid #000}
+tr:nth-child(odd) td{background:#1E1424}
+tr:nth-child(even) td{background:#0E0B10}
+td:first-child{font-weight:bold;color:#fff}
+</style></head><body>
+<table>
+<colgroup><col style="width:248px"><col style="width:288px"><col></colgroup>
+<tr><th>Data flow</th><th>Standard / format</th><th>Detail in the system</th></tr>
+<tr><td>Device → API</td><td>REST / JSON over HTTP</td><td>POST /predict (reference) or POST /devices/captures (JPEG base64 + SHA-256)</td></tr>
+<tr><td>Exam result → record</td><td>HL7 FHIR R4 Bundle</td><td>Patient, Device, Media, Observation, DiagnosticReport; collection and searchset</td></tr>
+<tr><td>Clinical coding</td><td>LOINC · SNOMED CT</td><td>LOINC 29757-2; SNOMED CT 22725004 / 260385009 for the finding</td></tr>
+<tr><td>Image → archive</td><td>DICOM Secondary Capture</td><td>SOP 1.2.840.10008.5.1.4.1.1.7, Explicit VR Little Endian</td></tr>
+<tr><td>Storage</td><td>SQLite (SQL)</td><td>One examinations table; FHIR ids written back to each exam</td></tr>
+<tr><td>Privacy</td><td>LGPD Art. 5, II; Art. 11</td><td>Pseudonymous IARC case ids only; no real patient identifier</td></tr>
+</table></body></html>

@@ -1,5 +1,5 @@
 {
-  "checkpoint": "C:\\Users\\ueldo\\Desktop\\RESNET+GRADCAM\\outputs\\train_2026-09-07_1939\\best_model.pt",
+  "checkpoint": "best_model.pt",
   "device": "cuda",
   "elapsed_seconds": 2341.0685036182404,
   "architecture": "efficientnet_b4",

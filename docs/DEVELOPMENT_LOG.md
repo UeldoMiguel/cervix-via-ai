@@ -167,14 +167,12 @@ clinical dashboard (a human-facing view over what already works) is left.
   drives the *real* device simulator on every click — nothing is faked in
   the UI layer.
 
-  Nine pages, mirroring the sibling dashboard's own split between a
-  card-grid launcher (`home.py`, at `/`) and one page per workflow step
-  (`overview.py`, `data_acquisition.py`, `rnds.py`, `evaluation.py`,
-  `settings_page.py` there):
+  Nine pages: a card-grid launcher (`home.py`, at `/`) and one page per
+  workflow step:
 
   | Page | Route | What it does |
   |---|---|---|
-  | Home | `/` | Launcher card grid (icon + name per page, no numbers) — same pattern as the sibling's own `home.py`. Clicking the header logo also comes here. |
+  | Home | `/` | Launcher card grid (icon + name per page, no numbers). Clicking the header logo also comes here. |
   | Overview | `/overview` | Live KPIs (exams on file, high-risk flagged, pending review, reviewed), one clickable tile per pathway page, model info — all pulled from the API, not synthetic. |
   | Capture & Assess | `/capture` | Step 1 — the point-of-care consultation: a nurse captures a cervical image with the imaging device, which immediately runs the full pipeline walkthrough (capture → AI → FHIR) on one screen. Absorbed the former `/telemedicine` page — both triggered the same DEVICE → API → AI flow, so keeping them separate was duplication, not two steps. |
   | Data Acquisition | `/data-acquisition` | The health unit's EMR image archive (read-only — no upload; see `ai/vendor/PROVENANCE.md` for why). |
@@ -217,9 +215,8 @@ clinical dashboard (a human-facing view over what already works) is left.
 
   The native window opens **fullscreen** by default, shows the project icon
   (`assets/cervix_via_ai.ico`) as its **taskbar icon** instead of the bare
-  Python interpreter icon (`frontend/window_icon.py` — same
-  AppUserModelID + WM_SETICON approach as the sibling
-  `cachoeirinha-regulation` dashboard), and, like the API, binds one fixed,
+  Python interpreter icon (`frontend/window_icon.py` — AppUserModelID +
+  WM_SETICON), and, like the API, binds one fixed,
   exclusive port in browser mode (8080, or `DASHBOARD_PORT` if set) — no
   fallback to a different port if it's taken; see `portutil.py`.
 

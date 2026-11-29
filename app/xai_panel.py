@@ -22,6 +22,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")  # headless: the API renders PNGs, never opens a window
+import matplotlib.pyplot as plt
+
 from cervix.data.transforms import build_transforms
 from cervix_xai import XAIConfig, explain_image, save_explanation_panel
 
@@ -31,7 +36,13 @@ from .paths import CLASSIFICATION_THRESHOLD, OUTPUTS_DIR, ROI_DIR
 #: IG and ROAD are for fidelity analysis, not shown by save_explanation_panel's
 #: consensus/leakage view, and cost several extra forward passes each — off
 #: here so this stays fast enough to generate on a live page request.
-_CONFIG = XAIConfig(with_ig=False, with_road=False)
+#: HiResCAM added (before Eigen-CAM): a class-specific method, so it also
+#: enters the consensus regions and the MERGE panels; Eigen-CAM stays the
+#: class-agnostic control.
+_CONFIG = XAIConfig(
+    methods=("gradcam++", "gradcam", "hirescam", "eigencam"),
+    with_ig=False, with_road=False,
+)
 
 
 def generate_xai_panel(image_path: str | Path, image_id: str, output_dir: Path | None = None) -> Path:
@@ -57,5 +68,13 @@ def generate_xai_panel(image_path: str | Path, image_id: str, output_dir: Path |
     out_dir = Path(output_dir) if output_dir else OUTPUTS_DIR / "xai_panel"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{image_id}_xai.png"
-    save_explanation_panel(explanation, out_path)
+    # Dark panel (black background, light text) to match the dashboard's
+    # dark theme; scoped with rc_context so no other figure is affected.
+    with plt.style.context("dark_background"), plt.rc_context({
+        "figure.facecolor": "black",
+        "axes.facecolor": "black",
+        "savefig.facecolor": "black",
+        "savefig.edgecolor": "black",
+    }):
+        save_explanation_panel(explanation, out_path)
     return out_path

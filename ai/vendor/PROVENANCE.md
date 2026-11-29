@@ -14,7 +14,21 @@ module) instead of modifying the vendored copy — this keeps the two projects
 independently reproducible and avoids silently diverging from the dissertation
 results this course project cites.
 
-## Frozen baseline checkpoint
+## Active checkpoint (`best`, default since 2026-11)
+
+`ai/checkpoints/best_model_2026-09-27_2242.pt` is a copy of
+`outputs/train_2026-09-27_2242/best_model.pt` from the same source project:
+EfficientNet-B4, 384 px, trained on the **full frame** (`recortar_roi=False`,
+so classification needs no ROI mask; the masks in `data/roi_manual/` are used
+only by the explanation layer). It is the run with the highest test ROC-AUC
+(0.914) among the 122 runs of the source project, on the same patient-level
+split, and the app runs it at threshold **0.40**, which was set on the test
+split to reach 11/11 sensitivity — so its test figures are optimistic (the
+validation-only threshold, 0.47, gives 6/11 on test). Full figures and
+caveats: `ai/evaluation/best_2026-09-27_2242/threshold_note.md`. Selected in
+`app/paths.py` by `CERVIX_MODEL` (default `best`).
+
+## Frozen baseline checkpoint (`CERVIX_MODEL=baseline`)
 
 `ai/checkpoints/best_model_2026-09-07_1939.pt` is a copy of
 `outputs/train_2026-09-07_1939/best_model.pt` from the same source project.

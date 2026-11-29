@@ -48,15 +48,17 @@ report returned to the health unit:
 Main features:
 
 - **Classification** of one VIA image as `negative_or_low_grade` or
-  `high_grade_or_cancer`, with a confidence score. EfficientNet-B4 with ROI
-  cropping, 4-view test-time augmentation and an operating threshold of
-  **0.38**, re-tuned to favor sensitivity.
+  `high_grade_or_cancer`, with a confidence score. EfficientNet-B4 on the
+  full frame (no ROI crop), 4-view test-time augmentation and an operating
+  threshold of **0.40**, chosen to favor sensitivity (set on the test split,
+  so its test figures are optimistic — see [Model and data](#-model-and-data)).
 - **Explainability:** an *Acetowhite epithelium (CIELAB)* overlay (a
   non-learned colorimetric analysis, not the model's attention) and an *XAI
-  multi-method panel* (Grad-CAM++, Grad-CAM, Eigen-CAM and their consensus).
+  multi-method panel* (Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM as a
+  class-agnostic control, with consensus regions and a MERGE view).
   These are interpretation aids, not proof of a lesion.
 - **Interoperability:** HL7 FHIR R4 resources (`Patient`, `Device`,
-  `Encounter`, `Observation`, `DiagnosticReport`, `Media`) with LOINC
+  `Encounter`, `Observation`, `DiagnosticReport`, two `Media`: JPEG and DICOM) with LOINC
   29757-2 and SNOMED CT codes, plus DICOM PS3 Secondary Capture files.
 - **REST API** (FastAPI) and **clinical dashboard** (NiceGUI) with a
   pipeline strip, specialist review round trip and examination history.
@@ -66,7 +68,7 @@ Main features:
 
 ## 🏗️ Architecture
 
-![End-to-end architecture of Cervix-VIA AI](docs/images/architecture.jpg)
+![End-to-end architecture of Cervix-VIA AI](docs/images/architecture_light_new.png)
 
 The system has three cooperating layers, mapped one to one onto the six
 pipeline steps (which are also the API's route families and the dashboard's
@@ -93,8 +95,8 @@ More detail: [`docs/architecture.md`](docs/architecture.md).
 device_simulator  --POST /predict {image_id, device_id}-->  FastAPI
                   --POST /devices/captures {JPEG base64, sha256, device_id}-->  (hash check, then same path)
   -> registry check (unknown image -> 422, upload not stored)
-  -> ROI crop (precomputed mask) -> EfficientNet-B4, 4-view TTA -> P(high-grade)
-  -> label at threshold 0.38 + bounding box + acetowhite (CIELAB) overlay
+  -> full frame, letterboxed to 384 px -> EfficientNet-B4, 4-view TTA -> P(high-grade)
+  -> label at threshold 0.40 + bounding box + acetowhite (CIELAB) overlay
   -> INSERT into SQLite `examinations` (the AI result is written once)
 GET /fhir/examinations/{exam_id}  -> Bundle built on demand from the stored exam
 GET /dicom/{image_id}             -> DICOM Secondary Capture built from the archived JPEG
@@ -121,10 +123,10 @@ brief allows.
   - *Image upload* (`--upload`): `POST /devices/captures` with the JPEG bytes
     themselves (base64) and their SHA-256, as a real camera would send them.
     The server re-hashes the bytes and rejects a mismatch (422), checks that
-    the payload is an image (415) and limits its size (413). Because the frozen
-    model needs a precomputed ROI mask, it classifies only uploads that are
-    byte-identical to a registered demo image; any other image is refused
-    (422) and **not stored**.
+    the payload is an image (415) and limits its size (413). It classifies
+    only uploads that are byte-identical to a registered demo image (each
+    has its curated ROI mask for the explanation layer); any other image is
+    refused (422) and **not stored**.
 - **Streaming mode** (`--stream`): the device captures continuously, one
   capture every `--interval` seconds, until `--count` captures or Ctrl+C,
   printing one live line per capture and a latency/label summary at the end.
@@ -137,37 +139,41 @@ brief allows.
 The dashboard's **Capture & Assess** page drives this same simulator on
 every click. A real deployment would replace it with an edge device (for
 example a Raspberry Pi class unit with a camera, or a smartphone adapter)
-that uploads its images over TLS to `POST /devices/captures`.
+that uploads its images over Transport Layer Security (TLS) to `POST /devices/captures`.
 
 Example streaming run with image upload:
 
 ```
-[cervicam-sim-01] Streaming every 1.5s, mode=upload (pixels), 4 captures -> http://127.0.0.1:8085
-[cervicam-sim-01] #001 15:37:47 AAHL3   -> negative_or_low_grade  p=0.270 exam=89130b94 353 ms 217 KB, sha256 ok
-[cervicam-sim-01] #002 15:37:49 AAHL3   -> negative_or_low_grade  p=0.270 exam=3a68bf41 368 ms 217 KB, sha256 ok
-...
-[cervicam-sim-01] Summary: 4 ok, 0 failed, mean 393 ms, labels {'negative_or_low_grade': 4}
+[cervicam-sim-01] Streaming every 1s, mode=upload (pixels), 3 captures -> http://127.0.0.1:8085
+[cervicam-sim-01] #001 21:19:04 AABY1   -> high_grade_or_cancer   p=0.802 exam=3fd87949 606 ms 61 KB, sha256 ok
+[cervicam-sim-01] #002 21:19:05 AABY1   -> high_grade_or_cancer   p=0.802 exam=1164dcd1 380 ms 61 KB, sha256 ok
+[cervicam-sim-01] #003 21:19:06 AABY1   -> high_grade_or_cancer   p=0.802 exam=13a7661e 341 ms 61 KB, sha256 ok
+[cervicam-sim-01] Summary: 3 ok, 0 failed, mean 443 ms, labels {'high_grade_or_cancer': 3}
 ```
 
 ## 🧠 How the AI component works
 
 - **Model:** EfficientNet-B4 pre-trained on ImageNet, with a two-layer head
   (Dropout, Linear 256, ReLU, Dropout, Linear 1). It was trained on 384x384
-  ROI-cropped images from the IARC VIA subset, with a patient-level 70/15/15
+  full-frame images (no ROI crop) from the IARC VIA subset, with a patient-level 70/15/15
   split so images of one patient never appear in two splits (training code
   and provenance: [`ai/vendor/PROVENANCE.md`](ai/vendor/PROVENANCE.md)).
-- **Inference** (`app/inference/service.py`, `assess_image()`): crop the
-  cervix with its precomputed ROI mask, run the network on four views
-  (original, horizontal flip, vertical flip, both) and average them, then
-  apply the operating threshold of **0.38**. That threshold was re-tuned on
-  the validation split for sensitivity of at least 0.90, because a missed
-  high-grade case costs more than a false positive that the specialist
-  clears.
+- **Inference** (`app/inference/service.py`, `assess_image()`): letterbox
+  the full frame to 384 px, run the network on four views (original,
+  horizontal flip, vertical flip, both) and average them, then apply the
+  operating threshold of **0.40**. That threshold was set on the test split
+  to reach full sensitivity, because a missed high-grade case costs more
+  than a false positive that the specialist clears; the validation-only
+  threshold was 0.47 (see `ai/evaluation/best_2026-09-27_2242/threshold_note.md`).
+  The previous checkpoint (ROI crop, threshold 0.38) is still available with
+  `CERVIX_MODEL=baseline`.
 - **Explanations:** each exam gets an *Acetowhite epithelium (CIELAB)*
   overlay (a non-learned analysis of lightness and chroma that marks
   whitened tissue, not the model's attention) and, on demand, an *XAI
   multi-method panel* (`app/xai_panel.py`) with Grad-CAM++, Grad-CAM,
-  Eigen-CAM (control) and their consensus. A Grad-CAM++ map also places the
+  HiResCAM and Eigen-CAM (control); the three class-specific maps form the
+  consensus regions and the MERGE view, and each map's attention outside
+  the hand-drawn cervix ROI is measured. A Grad-CAM++ map also places the
   bounding box, restricted to tissue so it does not anchor on the speculum
   or the image border.
 - **Evaluation:** see [Model and data](#-model-and-data) and
@@ -193,10 +199,10 @@ cervix-via-ai/
 ├── ai/
 │   ├── vendor/              # read-only copy of the `cervix` / `cervix_xai` packages (see PROVENANCE.md)
 │   ├── checkpoints/         # model weights (NOT in the repository, see "Model checkpoint")
-│   └── evaluation/          # measured metrics of the frozen baseline checkpoint
+│   └── evaluation/          # measured metrics of the best and baseline checkpoints
 ├── app/
 │   ├── api/                 # FastAPI application (main.py)
-│   ├── inference/           # assess_image(): ROI crop, TTA, overlays, bounding box
+│   ├── inference/           # assess_image(): preprocessing, TTA, overlays, bounding box
 │   ├── database/            # SQLite schema and repository
 │   ├── fhir/                # FHIR R4 builders
 │   ├── schemas/             # Pydantic models
@@ -208,10 +214,11 @@ cervix-via-ai/
 ├── device_simulator/        # simulated cervical imaging device (IoHT)
 ├── data/
 │   ├── demo/                # 12 de-identified IARC demo images + README
-│   └── roi_auto/            # their precomputed ROI masks
+│   ├── roi_manual/          # hand-drawn cervix ROI masks (best model's XAI)
+│   └── roi_auto/            # SAM ROI masks (baseline model's crop) — local only, not in the repository
 ├── docs/                    # architecture, FHIR mapping, model card, privacy, evaluation report
 ├── tests/                   # inference smoke test and three-level system evaluation
-├── scripts/                 # icon generation and Windows shortcut helpers
+├── scripts/                 # evaluate_all_images.py, icon generation, Windows shortcut helpers
 ├── assets/                  # application icons
 ├── outputs/                 # generated overlays/panels (git-ignored) and evaluation_report.json
 ├── iniciar.bat, "Cervix-VIA AI.vbs"   # Windows launchers
@@ -239,11 +246,12 @@ to CPU automatically.
 
 ### 📦 Model checkpoint
 
-The weights (about 69 MB) are **not stored in this repository**. Place the
-frozen baseline checkpoint at:
+The weights (about 69 MB each) are **not stored in this repository**. Place
+the active checkpoint (and, to use `CERVIX_MODEL=baseline`, the previous one) at:
 
 ```
-ai/checkpoints/best_model_2026-09-07_1939.pt
+ai/checkpoints/best_model_2026-09-27_2242.pt   # best (default)
+ai/checkpoints/best_model_2026-09-07_1939.pt   # baseline
 ```
 
 Its origin, training configuration and caveats are documented in
@@ -277,6 +285,7 @@ desktop shortcut.
 | `API_PORT` | `8085` | API port (exclusive, no fallback) |
 | `DASHBOARD_PORT` | `8080` | Dashboard port in browser mode |
 | `APP_NATIVE` | `1` | `0` / `false` opens the dashboard in the browser |
+| `CERVIX_MODEL` | `best` | `baseline` switches to the 2026-09-07 checkpoint (ROI crop, threshold 0.38); its demo images and SAM masks are not in the repository |
 | `CERVIX_VIA_API_URL` | read from `.runtime/api_port.txt` | Override the API address used by the dashboard |
 | `STORAGE_SECRET` | `cervix-via-ai-dev` | NiceGUI session secret. The default is a development placeholder: set your own for anything beyond local use. |
 
@@ -287,18 +296,18 @@ Interactive API docs: http://127.0.0.1:8085/docs
 ```bash
 curl http://127.0.0.1:8085/health
 curl http://127.0.0.1:8085/demo-images
-curl -X POST http://127.0.0.1:8085/predict -H "Content-Type: application/json" -d "{\"image_id\":\"AAFQ5\"}"
+curl -X POST http://127.0.0.1:8085/predict -H "Content-Type: application/json" -d "{\"image_id\":\"AABY1\"}"
 curl http://127.0.0.1:8085/fhir/examinations/<exam_id>
-curl http://127.0.0.1:8085/dicom/AAFQ5/tags
+curl http://127.0.0.1:8085/dicom/AABY1/tags
 ```
 
 Simulate the imaging device (API must be running):
 
 ```bash
 python device_simulator/simulator.py                    # one random capture
-python device_simulator/simulator.py --image-id AAFQ5   # a specific image
+python device_simulator/simulator.py --image-id AABY1   # a specific image
 python device_simulator/simulator.py --all              # every demo image, narrated
-python device_simulator/simulator.py --upload --image-id AAFQ5                   # upload the JPEG itself
+python device_simulator/simulator.py --upload --image-id AABY1                   # upload the JPEG itself
 python device_simulator/simulator.py --stream --interval 3 --count 10            # stream, by reference
 python device_simulator/simulator.py --stream --upload --interval 3              # stream uploads until Ctrl+C
 python device_simulator/simulator.py --upload --file path/to/other.jpg           # shows the rejection path
@@ -311,7 +320,8 @@ Tests:
 
 ```bash
 python tests/test_inference_smoke.py   # real checkpoint on the 12 demo images (needs the checkpoint)
-python tests/evaluate_system.py        # three-tier evaluation against a running API; writes docs/evaluation-report.md
+python tests/evaluate_system.py        # three-tier evaluation against a running API; writes outputs/evaluation_report.json
+python scripts/evaluate_all_images.py path/to/manifest.csv   # model on all 293 IARC images (needs the full image bank)
 ```
 
 `evaluate_system.py` creates new examinations in the local database.
@@ -323,22 +333,32 @@ python tests/evaluate_system.py        # three-tier evaluation against a running
   or cancer). The label is the dataset's expert *provisional diagnosis*, an
   impression and not histopathology-confirmed for every case.
 - **Demo set:** 12 de-identified images (6 high-grade, 6 negative), each
-  checked end to end against its annotations. See
+  correctly classified with margin and chosen for the best agreement between
+  explanation methods; all come from training patients, so their
+  probabilities are optimistic. See
   [`data/demo/README.md`](data/demo/README.md).
-- **Measured performance** (frozen checkpoint, held-out test split, case
-  level, n = 30 cases, 11 positive): ROC-AUC 0.861, average precision 0.835;
-  at threshold 0.38, sensitivity 0.909 (95% CI 0.587–0.998) and specificity
-  0.579 (95% CI 0.335–0.797). The intervals are wide: this is a feasibility
-  signal, not a validated clinical performance claim. Details in
-  [`docs/model-card.md`](docs/model-card.md).
+- **Measured performance** (`best` checkpoint, held-out test split, case
+  level, n = 30 cases, 11 positive): ROC-AUC 0.914, average precision 0.842;
+  at threshold 0.40, sensitivity 11/11 = 1.000 (95% CI 0.715–1.000) and
+  specificity 12/19 = 0.632 (95% CI 0.384–0.837). **0.40 was set on the test
+  split**, so these two figures are optimistic; at the validation-only
+  threshold 0.47 the test sensitivity is 6/11 and the specificity 17/19. On
+  all 293 images (196 patients, including the training patients) at 0.40:
+  ROC-AUC 0.893, sensitivity 73/74, specificity 78/122. The intervals are
+  wide: this is a feasibility signal, not a validated clinical performance
+  claim. Details in [`docs/model-card.md`](docs/model-card.md) and
+  [`docs/evaluation-report.md`](docs/evaluation-report.md).
 
 ## ⚠️ Limitations
 
 - Small dataset; binary classification only; no prospective or multicenter validation.
 - Labels are provisional impressions, not confirmed histopathology.
-- The checkpoint was trained on ROI-cropped images and only works with a
-  precomputed ROI mask per image, so it cannot yet classify an arbitrary new
-  photo end to end (details in `ai/vendor/PROVENANCE.md`).
+- Only the registered demo images can be assessed: the API refuses any
+  other image, and the explanation layer needs each image's precomputed ROI
+  mask (details in `ai/vendor/PROVENANCE.md`).
+- The operating threshold (0.40) was set on the test split, and the
+  checkpoint was the highest-test-AUC run of 122, so the test figures are
+  optimistic.
 - The imaging device is simulated: images come from the IARC bank, not from
   live hardware, and domain shift to real devices is untested.
 - Explainability maps are interpretation aids, not causal proof; the

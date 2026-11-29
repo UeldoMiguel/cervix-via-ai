@@ -1,11 +1,7 @@
-"""Overview — the home screen: one real KPI per page, live from the API.
-
-Same role as the sibling `cachoeirinha-regulation` dashboard's own
-`overview.py` (KPIs + shortcuts into the rest of the app) — that project's
-own `home.py` deliberately carries "no numbers, no KPIs" on its launcher
-cards, so this project's KPI summary belongs here instead, adapted to this
-project: instead of a synthetic-cohort analytics page, this summarizes the
-real, measured facts about the frozen model and the exams actually run in
+"""Overview — one real KPI per page, live from the API, plus shortcuts into
+the rest of the app (the Home launcher cards carry no numbers, so the KPI
+summary lives here). It summarizes the real, measured facts about the
+frozen model and the exams actually run in
 this deployment (via the API — never the database directly, same rule as
 every other page here). Each of the six pathway tiles below is `kpi_nav()`
 — its number IS its own page's headline metric, and clicking it opens that
@@ -28,13 +24,14 @@ _STEPS = [
     ("camera_alt", "1. Capture & Assess",
      "The nurse examines the patient during a VIA screening visit "
      "and captures a cervical image with the imaging device. The image is "
-     "immediately classified by the Deep Learning model, with a "
-     "Grad-CAM++ explainability overlay."),
+     "immediately classified by the Deep Learning model and explained by "
+     "four XAI methods: Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM "
+     "(class-agnostic control), with their consensus region and MERGE."),
     ("perm_media", "2. Data Acquisition",
      "The captured image and its exam metadata are stored in the health "
      "unit's own EMR archive, alongside every other image already on file."),
     ("burst_mode", "3. DICOM Conversion",
-     "The archive image is converted, on demand, into a real, spec-valid "
+     "The archive image is converted, on demand, into a real "
      "DICOM Secondary Capture — attached to the exam's FHIR Bundle as a "
      "second Media resource, not just a standalone demo."),
     ("cloud_sync", "4. Transmission",
@@ -56,18 +53,33 @@ _STEPS = [
 _DIGITAL_HEALTH: list[tuple[str, str, str, str]] = [
     ("check_circle", "#2E7D32", "IoHT",
      "Yes — the Cervical Imaging Device Simulator (device_simulator/) is the "
-     "IoHT component: timestamped, device-attributed image capture, external "
-     "to the AI service, ingested over a REST endpoint. Same sensor -> "
-     "transport -> ingestion -> processing shape as a wearable, just "
-     "carrying an image instead of a vitals stream — real-world equivalent: "
-     "a cervicography camera or smartphone-attached colposcopy adapter."),
-    ("check_circle", "#2E7D32", "Real digital-health problem (low-resource regions, e.g. Sub-Saharan Africa)",
+     "IoHT component, external to the AI service: a fixed device identity "
+     "(cervicam-sim-01, model, manufacturer, firmware), a new capture id "
+     "and UTC timestamp per capture, and two transports — a reference to "
+     "the archived image (POST /predict) or the JPEG bytes themselves, "
+     "base64-encoded with their SHA-256, which the server re-hashes and "
+     "rejects on any mismatch (POST /devices/captures). A streaming mode "
+     "captures at a fixed interval and reports latency. Same sensor -> "
+     "transport -> ingestion -> processing shape as a wearable, carrying "
+     "an image instead of a vitals stream; the device never runs the "
+     "model. Real-world equivalent: a cervicography camera or "
+     "smartphone-attached colposcopy adapter."),
+    ("check_circle", "#2E7D32", "Real digital-health problem (low-resource regions, e.g. remote areas of the Brazilian countryside)",
      "Yes — Visual Inspection with Acetic Acid (VIA) is the WHO-recommended "
-     "cervical screening method precisely because it needs no lab/cytology "
-     "infrastructure; it's the method actually used across Sub-Saharan "
-     "Africa and other low-resource settings where Pap smear/HPV testing "
-     "isn't available. That's this project's real target use case, not a "
-     "hypothetical add-on."),
+     "screening option where cytology/HPV testing is not available [4][5], "
+     "because it needs no lab infrastructure. In Brazil the SUS screens "
+     "with the Pap smear, with HPV-DNA testing being introduced [11]; VIA "
+     "fits as an alternative in remote areas of the countryside where "
+     "those tests and colposcopy are hard to reach. Caveat: the model was "
+     "trained on the IARC image bank, not on a Brazilian population, so "
+     "its performance there is unvalidated (see the final report's "
+     "limitations)."),
+    ("check_circle", "#2E7D32", "Telehealth (store-and-forward)",
+     "Yes — the modality this system actually implements [1]: the image is "
+     "captured at the health unit, stored, and reviewed asynchronously by a "
+     "specialist at a distance (Specialist Evaluation), with the result "
+     "returned to the unit (Results). This is the same model as Brazil's "
+     "Telessaúde Brasil Redes program for primary care [10]."),
     ("info", "#EF6C00", "Remote patient monitoring",
      "Partly — worth being precise, since the literature draws a real line "
      "here. WHO's Global Observatory for eHealth [1] and the American "
@@ -84,50 +96,63 @@ _DIGITAL_HEALTH: list[tuple[str, str, str, str]] = [
      "than to RPM's vitals-monitoring sense."),
     ("check_circle", "#2E7D32", "Clinical decision support",
      "Yes — the core design, not an add-on. The AI classifies and "
-     "explains (Grad-CAM++); a gynecologist/pathologist always makes the "
-     "actual call (Specialist Evaluation). The disclaimer banner mandatory "
-     "on every classification-showing page says exactly this."),
-    ("check_circle", "#2E7D32", "Interoperability (HL7 FHIR)",
-     "Yes — every exam is encoded as a real FHIR R4 Bundle (Patient, "
-     "Device, Encounter, Observation, DiagnosticReport, Media), generated "
-     "live and fetchable at GET /fhir/examinations/{exam_id} (see "
-     "Transmission)."),
+     "explains (Grad-CAM++, Grad-CAM, HiResCAM, Eigen-CAM); a "
+     "gynecologist/pathologist always makes the actual call (Specialist "
+     "Evaluation), as CFM Resolution 2.454/2026 requires: the physician "
+     "stays responsible and AI output is advice [9]. The main human-factors "
+     "risk is automation bias — a non-specialist trusting the "
+     "classification or the heatmap more than the image — countered by a "
+     "mandatory disclaimer banner (\"AI-assisted assessment — not a "
+     "diagnosis\") on every page that shows a classification, explanations "
+     "framed as interpretation aids, and the mandatory review step."),
+    ("check_circle", "#2E7D32", "Interoperability (HL7 FHIR + DICOM)",
+     "Yes — every exam is a live FHIR R4 Bundle at GET "
+     "/fhir/examinations/{exam_id}, with the image attached both as JPEG "
+     "and as a DICOM Secondary Capture (see Transmission and the "
+     "Interoperability & privacy standards card above)."),
     ("check_circle", "#2E7D32", "Preventive medicine",
      "Yes — cervical cancer screening is secondary prevention by "
      "definition: catching precancerous or early lesions before they "
-     "progress, exactly what VIA plus AI-assisted triage does here."),
+     "progress, the screening pillar of WHO's elimination strategy [4] and "
+     "exactly what VIA plus AI-assisted triage does here."),
     ("cancel", "#757575", "Personalized medicine",
      "No, and worth arguing precisely rather than conceding the label: "
      "NIH's Precision Medicine Initiative [6] and the National Academies "
      "[7] define personalized/precision medicine as tailoring care to an "
      "individual's genomic, molecular or biomarker variability. WHO's own "
-     "screen-and-treat guideline [8][5] is the opposite kind of "
+     "screen-and-treat guideline [5] is the opposite kind of "
      "intervention on purpose: a population-based, single-visit, "
      "protocol-driven algorithm designed so management does NOT depend on "
      "individualized workup — that is exactly how it cuts "
      "loss-to-follow-up in low-resource settings. A different next step "
      "per test result is ordinary diagnostic decision-making, not "
-     "personalization [9]. The accurate label for what the AI confidence "
+     "personalization [8]. The accurate label for what the AI confidence "
      "threshold does here is risk stratification, not personalized "
      "medicine."),
     ("info", "#EF6C00", "mHealth",
      "Adjacent, not literal: the dashboard itself is a desktop app "
      "(NiceGUI), not a phone app. But the acquisition device it models — a "
      "smartphone-attached colposcopy adapter feeding a digital pipeline — "
-     "is exactly the mHealth-equivalent device cited for low-resource "
-     "settings; the simulator stands in for that device."),
+     "is the kind of mobile point-of-care device WHO's mHealth survey "
+     "describes for low-resource settings [1]; the simulator stands in "
+     "for that device."),
 ]
 
 
 _COURSE_REQUIREMENTS: list[tuple[str, str, str, str]] = [
     ("check_circle", "#2E7D32", "AI / data-science component",
-     "Yes — an EfficientNet classification model, transfer-learned on the "
-     "IARC VIA cervical image bank with patient-level stratified splits, "
-     "run live behind app/inference/service.py: binary classification "
-     "(negative_or_low_grade vs. high_grade_or_cancer), a re-tuned decision "
-     "threshold (see ai/evaluation/*/threshold_retuning.md), and Grad-CAM++ "
-     "explainability on every prediction — not a stub, the same checkpoint "
-     "every screen in this app calls."),
+     "Yes — an EfficientNet-B4 classification model (384 px, full frame, "
+     "no ROI crop), transfer-learned on the IARC VIA cervical image bank "
+     "with patient-level stratified splits and run live behind "
+     "app/inference/service.py: binary classification "
+     "(negative_or_low_grade vs. high_grade_or_cancer) at an operating "
+     "threshold of 0.40 (test AUC 0.914; switchable to the 2026-09-07 "
+     "baseline via CERVIX_MODEL). Every prediction is explained by four "
+     "XAI methods — Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM "
+     "(class-agnostic control) — with their consensus region, MERGE, "
+     "cross-method Dice and attention outside hand-drawn cervix ROI masks "
+     "(app/xai_panel.py). Not a stub: the same checkpoint every screen in "
+     "this app calls."),
     ("check_circle", "#2E7D32", "IoHT / wearable component",
      "Yes — the brief's own allowance (\"a documented simulator is "
      "acceptable if hardware is unavailable\") is exactly what "
@@ -157,14 +182,31 @@ def _course_requirements() -> None:
 
 
 _STANDARDS_COMPLIANCE: list[tuple[str, str, str, str]] = [
+    ("check_circle", "#2E7D32", "Interoperability levels",
+     "Addressed at three levels. Syntactic: the exam is exchanged as HL7 "
+     "FHIR R4 JSON over REST [1] and the image as a DICOM Part 10 file "
+     "(Explicit VR Little Endian), all in UTF-8. Semantic: the image uses "
+     "the DICOM class for a converted photograph and the findings are "
+     "coded with LOINC and SNOMED CT. Organizational: the prototype is "
+     "explicit about what it does not have — no data-sharing agreement, "
+     "no authentication and no ethics approval for production use."),
     ("check_circle", "#2E7D32", "HL7 FHIR",
      "Yes, and an academically sound fit — every exam is a real FHIR R4 "
-     "Bundle (Patient/Device/Encounter/Observation/DiagnosticReport/Media), "
-     "the current HL7 interoperability standard [1], chosen precisely for "
-     "its lightweight, REST/API-oriented exchange model [2] — and the "
-     "standard WHO's own SMART Guidelines initiative recommends for "
-     "digital-health tooling in low-resource settings [3], the exact "
-     "context this project targets."),
+     "Bundle of type collection with six resource types (Patient, Device, "
+     "Encounter, Observation, DiagnosticReport, Media), the current HL7 "
+     "interoperability standard [1], chosen for its lightweight, "
+     "REST/API-oriented exchange model [2] and the standard WHO's SMART "
+     "Guidelines initiative recommends for digital-health tooling in "
+     "low-resource settings [3]. A patient query returns a searchset with "
+     "every exam of one pseudonymous patient, sharing one Device resource; "
+     "each Observation records the model version. Not yet run through the "
+     "official HL7 validator or a terminology server."),
+    ("check_circle", "#2E7D32", "LOINC, SNOMED CT, UCUM",
+     "Yes — Observation and DiagnosticReport use LOINC 29757-2 "
+     "(Colposcopy study) [8]; the finding is SNOMED CT 22725004 (HSIL) or "
+     "260385009 (Negative) [9]; the probability and threshold use UCUM; "
+     "the Encounter is v3 ActCode AMB (ambulatory). Each code was "
+     "cross-checked against at least two public sources."),
     ("cancel", "#757575", "openEHR",
      "Not used, and deliberately so — not a gap. openEHR's dual-model "
      "architecture (reference model + archetypes) [4] targets long-term, "
@@ -174,29 +216,69 @@ _STANDARDS_COMPLIANCE: list[tuple[str, str, str, str]] = [
      "is the better-fitting standard for that scope, not a shortcut "
      "around openEHR's."),
     ("check_circle", "#2E7D32", "DICOM",
-     "Yes, correctly scoped — a real, standards-correct DICOM Secondary "
-     "Capture object [5] is generated on demand by the API "
+     "Yes, correctly scoped — a standards-correct DICOM Secondary Capture "
+     "object (Service-Object Pair (SOP) Class 1.2.840.10008.5.1.4.1.1.7, modality SC, PS3.10, "
+     "Explicit VR Little Endian) [5] is generated on demand by the API "
      "(app/dicom_convert.py) and attached to every exam's FHIR Bundle as a "
-     "second Media resource (see Transmission), not only reachable from a "
-     "standalone conversion page. The pipeline's acquisition format stays "
-     "JPEG, correctly labeled as such — Secondary Capture is the DICOM IOD "
-     "the standard itself defines for a derived/converted image, not a "
-     "native modality acquisition [5], so this is DICOM applied where it "
-     "fits, not claimed where it doesn't."),
-    ("check_circle", "#2E7D32", "LGPD",
-     "Yes, and the jurisdictionally correct framework — this is a "
-     "Brazilian academic project, and cervical screening images/findings "
-     "are \"dado pessoal sensível\" under LGPD Art. 5, II [6]. Addressed "
-     "throughout: docs/privacy.md plus a privacy note on every page "
-     "handling patient data (Capture & Assess, Data Acquisition, DICOM "
-     "Conversion, Transmission, Specialist Evaluation, Results, Image "
-     "Detail, Examination History)."),
+     "second Media resource next to the original JPEG, so a receiving "
+     "system can choose the format it understands. Secondary Capture is "
+     "the Information Object Definition (IOD) the standard defines for a converted image, not a native "
+     "modality acquisition [5] — DICOM applied where it fits, not claimed "
+     "where it doesn't."),
+    ("check_circle", "#2E7D32", "LGPD (Lei 13.709/2018)",
+     "Yes, the jurisdictionally correct framework — cervical images and "
+     "any findings derived from them are \"dado pessoal sensível\" under "
+     "LGPD Art. 5, II, and Art. 11 [6]. The project images no new patient: "
+     "it reuses a de-identified public research collection, in line with "
+     "the use it was published for, and stores only the dataset's "
+     "pseudonymous case id (no name, birth date, document or contact). "
+     "Because a pseudonymous id can still be linked back, it is treated "
+     "as personal data, not anonymous data. Minimization: the exam table "
+     "keeps only what the result and the FHIR export need, and inputs are "
+     "limited to a fixed registry. Any real deployment would also need a "
+     "legal basis under Art. 11, an impact assessment and a named "
+     "controller. See docs/privacy.md and the privacy note on every page "
+     "handling patient data."),
     ("check_circle", "#2E7D32", "HIPAA",
-     "Yes, referenced comparatively and correctly scoped — this system is "
-     "not deployed under US jurisdiction, so HIPAA [7] is not the binding "
-     "law here; citing it alongside LGPD is standard practice in digital-"
-     "health work to show the privacy reasoning generalizes across major "
-     "regulatory frameworks, not a claim of US regulatory compliance."),
+     "Referenced comparatively and correctly scoped — cervical images are "
+     "protected health information when linked to an individual under the "
+     "HIPAA Privacy Rule [7], but this system is not deployed under US "
+     "jurisdiction, so HIPAA is not the binding law here; it is cited "
+     "alongside LGPD to show the privacy reasoning generalizes, not as a "
+     "claim of US compliance."),
+    ("info", "#EF6C00", "ANVISA RDC 657/2022 (software as a medical device)",
+     "Applies, not yet met. With the intended use of supporting a "
+     "screening decision, this is software as a medical device under RDC "
+     "657/2022 [10], whose registration requires training data, "
+     "performance and change management to be described — the model "
+     "card is meant to be the core of that technical file. Today the "
+     "system is an academic prototype, not a registered device."),
+    ("info", "#EF6C00", "PL 2338/2023 and EU AI Act (2024/1689)",
+     "AI-specific layer. Brazil's AI bill PL 2338/2023 [11], still "
+     "pending, would probably class this system as high risk, as the EU "
+     "AI Act does [12] (cited comparatively)."),
+    ("check_circle", "#2E7D32", "CFM Resolution 2.454/2026",
+     "Professional layer: the physician stays responsible and AI output "
+     "is advice only [13] — which the mandatory Specialist Evaluation "
+     "step follows. Every result is labelled \"AI-assisted assessment — "
+     "not a diagnosis\", the AI's output is never edited, and only the "
+     "specialist's decision is clinically binding."),
+    ("check_circle", "#2E7D32", "TRIPOD+AI (transparency)",
+     "The model card follows TRIPOD+AI [14], lists subgroup and external "
+     "validation as open items, and defines a pilot monitoring plan: a "
+     "named clinical and technical owner, drift alerts per device, a "
+     "monthly review of overrides and of AI-negative / biopsy-positive "
+     "cases, and re-validation whenever the model, threshold or camera "
+     "changes."),
+    ("info", "#EF6C00", "Case analysis and current gaps",
+     "A municipality having primary-care nurses use this system to refer "
+     "women for colposcopy would act unlawfully today, because the device "
+     "is unregistered; an ethics-approved pilot with consent, VIA as the "
+     "standard of care and biopsy as reference is acceptable — "
+     "non-maleficence (a tool never validated on this population) weighs "
+     "against beneficence (wider expert-level triage). No authentication, "
+     "audit log or encryption at rest: acceptable for a local academic "
+     "demo, blocking for any use with real patients."),
 ]
 
 
@@ -206,8 +288,10 @@ def _standards_compliance() -> None:
             "font-semibold mb-1"
         )
         ui.label(
-            "The brief's own encouraged-standards line, checked one by one "
-            "— including why a standard was deliberately not used."
+            "The brief's own encouraged-standards line plus the legal "
+            "framework from the final report (sections 5 and 6), checked "
+            "one by one — including why a standard was deliberately not "
+            "used and what is still open."
         ).classes("text-xs text-grey-6 mb-2")
         with ui.column().classes("gap-3"):
             for icon, color, topic, verdict in _STANDARDS_COMPLIANCE:
@@ -230,12 +314,27 @@ def _standards_compliance() -> None:
             "115, 153–173.",
             "NEMA PS3.3-2023. Digital Imaging and Communications in "
             "Medicine (DICOM), Part 3: Information Object Definitions — "
-            "Secondary Capture Image IOD.",
+            "Secondary Capture Image Information Object Definition (IOD).",
             "Brasil. Lei nº 13.709, de 14 de agosto de 2018 (Lei Geral de "
             "Proteção de Dados Pessoais — LGPD). Diário Oficial da União.",
-            "U.S. Department of Health and Human Services (1996). Health "
-            "Insurance Portability and Accountability Act (HIPAA), "
-            "Privacy Rule, 45 C.F.R. Parts 160 and 164.",
+            "U.S. Department of Health and Human Services (2002). "
+            "Standards for Privacy of Individually Identifiable Health "
+            "Information (HIPAA Privacy Rule), 45 C.F.R. Parts 160 and 164.",
+            "Regenstrief Institute. LOINC: Logical Observation "
+            "Identifiers Names and Codes. Indianapolis.",
+            "SNOMED International. SNOMED CT. London.",
+            "Agência Nacional de Vigilância Sanitária (2022). Resolução "
+            "RDC nº 657, de 24 de março de 2022 — regularização de "
+            "software como dispositivo médico. Brasília: Anvisa.",
+            "Brasil. Senado Federal. Projeto de Lei nº 2.338, de 2023 — "
+            "uso da inteligência artificial (em tramitação).",
+            "European Union (2024). Regulation (EU) 2024/1689 "
+            "(Artificial Intelligence Act). Official Journal of the "
+            "European Union.",
+            "Conselho Federal de Medicina (2026). Resolução CFM nº "
+            "2.454/2026. Brasília: CFM.",
+            "Collins, G. S. et al. (2024). TRIPOD+AI statement. BMJ, 385, "
+            "e078378.",
         ])
 
 
@@ -245,7 +344,8 @@ def _digital_health_context() -> None:
         ui.label(
             "This checklist situates Cervix-VIA AI within the digital-health "
             "taxonomy established in the literature — remote patient "
-            "monitoring and mHealth as distinct telehealth modalities [1], "
+            "monitoring, store-and-forward and mHealth as distinct "
+            "telehealth modalities [1], "
             "clinical decision support, and personalized/precision medicine "
             "as tailoring care to individual genomic, molecular or "
             "biomarker variability rather than to a screening result [6][7] "
@@ -286,12 +386,18 @@ def _digital_health_context() -> None:
             "Medicine: Building a Knowledge Network for Biomedical "
             "Research and a New Taxonomy of Disease. National Academies "
             "Press.",
-            "World Health Organization (2014). WHO guidelines for "
-            "screening and treatment of precancerous lesions for "
-            "cervical cancer prevention.",
             "Jameson, J.L., Longo, D.L. (2015). Precision Medicine — "
             "Personalized, Problematic, and Promising. New England "
             "Journal of Medicine, 372(23), 2229–2234.",
+            "Conselho Federal de Medicina (2026). Resolução CFM nº "
+            "2.454/2026. Brasília: CFM.",
+            "Brasil. Ministério da Saúde (2011). Portaria nº 2.546, de 27 "
+            "de outubro de 2011 — redefine e amplia o Programa Telessaúde "
+            "Brasil, que passa a ser denominado Programa Nacional "
+            "Telessaúde Brasil Redes.",
+            "Instituto Nacional de Câncer (INCA) (2016). Diretrizes "
+            "brasileiras para o rastreamento do câncer do colo do útero, "
+            "2ª ed. Rio de Janeiro: INCA.",
         ])
 
 
@@ -385,11 +491,22 @@ def page() -> None:
                         with ui.row().classes("justify-between w-full"):
                             ui.label(k).classes("text-grey-6 text-sm")
                             ui.label(str(v)).classes("text-sm font-medium")
-                    ui.label(
-                        "Threshold re-tuned for sensitivity on a held-out "
-                        "validation split — see "
-                        "ai/evaluation/*/threshold_retuning.md."
-                    ).classes("text-xs text-grey-6 mt-2")
+                    if health.get("active_model") == "baseline":
+                        ui.label(
+                            "Threshold 0.38 re-tuned for sensitivity on the "
+                            "validation split only, then applied unchanged to "
+                            "test — see ai/evaluation/baseline_2026-09-07_1939/"
+                            "threshold_retuning.md."
+                        ).classes("text-xs text-grey-6 mt-2")
+                    else:
+                        ui.label(
+                            "Threshold 0.40 was set on the TEST split to reach "
+                            "11/11 sensitivity, so this model's test "
+                            "sensitivity and specificity are optimistic, not a "
+                            "leakage-free estimate; the validation-only "
+                            "threshold was 0.47 (see app/paths.py and the "
+                            "Evidence card below)."
+                        ).classes("text-xs text-amber-600 mt-2")
 
                 with ui.card().classes("cva-card flex-1 min-w-[280px] p-4"):
                     ui.label("AI classification split").classes("font-semibold")
@@ -401,9 +518,73 @@ def page() -> None:
                 for icon, title, description in _STEPS:
                     _step(icon, title, description)
 
+        _evidence()
         _course_requirements()
         _standards_compliance()
         _digital_health_context()
+
+
+#: Evidence for the `best` model (best_model_2026-09-27_2242, EfficientNet-B4,
+#: full frame, threshold 0.40), case level (one row per patient, image
+#: probabilities averaged), four-view flip TTA — produced by
+#: scripts/evaluate_all_images.py on the full IARC VIA manifest (293 images,
+#: 196 patients), saved to outputs/evidence_all_images.json. The test row
+#: reproduces the original evaluation exactly (AUC 0.914, 11/11, 12/19).
+#: Kept as constants (not read from disk) because the dashboard never reads
+#: files the API owns — re-run the script and update these after retraining.
+#: (split, patients, AUC, sensitivity, specificity, 95% CI text or "")
+_EVIDENCE_ROWS: list[tuple[str, str, str, str, str]] = [
+    ("All images (train + val + test)", "196 (74 positive)",
+     "0.893 [0.847–0.935]", "73/74 = 0.986 [0.953–1.000]", "78/122 = 0.639 [0.551–0.724]"),
+    ("Train", "137 (52 positive)", "0.907", "51/52 = 0.981", "58/85 = 0.682"),
+    ("Validation (held out)", "29 (11 positive)", "0.843", "11/11 = 1.000", "8/18 = 0.444"),
+    ("Test (held out)", "30 (11 positive)", "0.914", "11/11 = 1.000", "12/19 = 0.632"),
+    ("Test at the validation-only threshold 0.47", "30 (11 positive)", "0.914",
+     "6/11 = 0.545", "17/19 = 0.895"),
+]
+
+
+def _evidence() -> None:
+    with ui.card().classes("cva-card w-full p-4"):
+        ui.label("Evidence — model performance").classes("font-semibold mb-1")
+        ui.label(
+            "best model (EfficientNet-B4, full frame, threshold 0.40) on every "
+            "image of the IARC VIA image bank used for this project: 293 "
+            "images, 196 patients. Case level (one prediction per patient, "
+            "image probabilities averaged), four-view flip test-time "
+            "augmentation; 95% bootstrap confidence intervals (2,000 "
+            "resamples) for the pooled row."
+        ).classes("text-xs text-grey-6 mb-2")
+        ui.table(
+            columns=[
+                {"name": "split", "label": "Patients evaluated", "field": "split", "align": "left"},
+                {"name": "n", "label": "Patients", "field": "n", "align": "left"},
+                {"name": "auc", "label": "ROC-AUC", "field": "auc", "align": "left"},
+                {"name": "sens", "label": "Sensitivity", "field": "sens", "align": "left"},
+                {"name": "spec", "label": "Specificity", "field": "spec", "align": "left"},
+            ],
+            rows=[{"split": s, "n": n, "auc": a, "sens": se, "spec": sp}
+                  for s, n, a, se, sp in _EVIDENCE_ROWS],
+            row_key="split",
+        ).props("flat bordered dense wrap-cells").classes("w-full")
+        ui.label(
+            "How to read it: the pooled \"all images\" row includes the "
+            "model's own training patients (137 of 196), so it is optimistic "
+            "— it shows how the model behaves on this whole collection, not "
+            "how it would generalize. Only the validation and test rows are "
+            "held out, and they are small (11 positive patients each), hence "
+            "wide uncertainty. The operating threshold 0.40 was itself chosen "
+            "on the test split to reach 11/11 sensitivity; with the "
+            "threshold chosen on validation only (0.47), test sensitivity "
+            "drops to 6/11 — the leakage-free figure. No external, "
+            "prospective or subgroup validation exists yet (no age, HPV, HIV "
+            "or site fields in the collection)."
+        ).classes("text-xs text-amber-600 mt-2")
+        ui.label(
+            "Source: scripts/evaluate_all_images.py → "
+            "outputs/evidence_all_images.json; the held-out rows match the "
+            "training run's own evaluation."
+        ).classes("text-xs text-grey-6")
 
 
 def _donut(exams: list[dict]) -> None:

@@ -1,16 +1,16 @@
 """Specialist Evaluation — exams awaiting a human gynecologist/pathologist
 decision (POST /examinations/{exam_id}/review).
 
-Same role as the sibling `cachoeirinha-regulation` dashboard's own
-`evaluation.py`, but a different kind of evaluation: that page benchmarks
-two *models*; this page is the actual clinical decision point the whole
-project plan is built around — "the AI classifies and explains; the
+This page is the actual clinical decision point the whole project plan
+is built around — "the AI classifies and explains; the
 clinician decides" — so it is the one screen in this app that writes a
 human judgement back onto an examination, never edits the AI's own result.
 
 Clicking "Evaluate" on a queue row opens that exam's evaluation form
 directly beneath its own row (an accordion, not a shared panel at the
-bottom of the whole queue) — full image + Grad-CAM, and three explicit
+bottom of the whole queue) — the captured image, its acetowhite-epithelium
+overlay and the multi-method XAI panel (Grad-CAM++, Grad-CAM, HiResCAM,
+Eigen-CAM, consensus and MERGE), and three explicit
 actions: Corroborate the AI finding, Correct it (override the label), or
 flag it Inconclusive, plus an always-available field to append clinical
 notes regardless of which action is chosen.
@@ -22,7 +22,7 @@ from nicegui import ui
 from .. import api_client, pipeline_state
 from ..config import LABEL_COLOR
 from ..layout import disclaimer_banner, montar_layout
-from ..widgets import footnote_refs, kpi, kpi_grid, open_lightbox, pipeline_strip, pipeline_tag, privacy_note
+from ..widgets import footnote_refs, kpi, kpi_grid, open_lightbox, pipeline_strip, pipeline_tag, privacy_note, local_time
 
 _ACTIONS = ["Corroborate AI finding", "Change clinical classification", "Inconclusive — repeat exam"]
 
@@ -57,7 +57,7 @@ def page() -> None:
                     "Personalized (precision) medicine is defined in the "
                     "literature as tailoring care to an individual's "
                     "genomic, molecular, or biomarker profile [1][2]. WHO's "
-                    "own screen-and-treat guideline [3][4] is the "
+                    "own screen-and-treat guideline [3] is the "
                     "deliberate opposite of that: a population-based, "
                     "single-visit, protocol-driven algorithm designed so "
                     "conduct does not depend on individualized workup — "
@@ -75,20 +75,44 @@ def page() -> None:
                 "Medicine: Building a Knowledge Network for Biomedical "
                 "Research and a New Taxonomy of Disease. National "
                 "Academies Press.",
-                "World Health Organization (2014). WHO guidelines for "
-                "screening and treatment of precancerous lesions for "
-                "cervical cancer prevention.",
                 "World Health Organization (2021). WHO guideline for "
                 "screening and treatment of cervical pre-cancer lesions "
                 "for cervical cancer prevention, 2nd ed. — see also docs/"
                 "architecture.md, 'Digital-health taxonomy'.",
             ])
+        with ui.column().classes("cva-banner w-full gap-1 px-3 py-2"):
+            with ui.row().classes("items-center gap-2"):
+                ui.icon("gavel", size="20px").classes("text-[var(--cor-accent)]")
+                ui.label(
+                    "Responsibility note: under CFM Resolution 2.454/2026 [1] "
+                    "the physician stays responsible for the clinical "
+                    "decision and the AI output is advice only — which is "
+                    "why this review step is mandatory and only the "
+                    "specialist's decision is clinically binding. Beware of "
+                    "automation bias: read the image itself first; the "
+                    "classification and the heatmaps are interpretation "
+                    "aids that show where the model looked, not evidence "
+                    "of a lesion."
+                ).classes("text-sm")
+            footnote_refs([
+                "Conselho Federal de Medicina (2026). Resolução CFM nº "
+                "2.454/2026. Brasília: CFM.",
+            ])
         privacy_note(
             "Privacy (LGPD/HIPAA): the clinical note field below is free "
-            "text — treat it as protected health information (LGPD Art. 5, "
-            "II; HIPAA PHI) and avoid entering real patient-identifying "
-            "details. See docs/privacy.md."
+            "text — anything written there about a patient is sensitive "
+            "personal data (\"dado pessoal sensível\", LGPD Art. 5, II, "
+            "and Art. 11 [1]) and protected health information under HIPAA "
+            "when linked to an individual [2]; avoid entering real "
+            "patient-identifying details. See docs/privacy.md."
         )
+        footnote_refs([
+            "Brasil. Lei nº 13.709, de 14 de agosto de 2018 (Lei Geral de "
+            "Proteção de Dados Pessoais — LGPD). Diário Oficial da União.",
+            "U.S. Department of Health and Human Services (2002). "
+            "Standards for Privacy of Individually Identifiable Health "
+            "Information (HIPAA Privacy Rule), 45 C.F.R. Parts 160 and 164.",
+        ])
 
         queue_box = ui.column().classes("w-full gap-3")
         kpi_box = ui.row().classes("w-full")
@@ -124,7 +148,7 @@ def _queue_row(row: dict, refresh, pipeline_flow) -> None:
 
     with ui.column().classes("w-full gap-0"):
         with ui.row().classes("items-center gap-3 w-full no-wrap cva-card p-2 rounded"):
-            ui.label(row["created_at"][:16].replace("T", " ")).classes("text-xs w-32")
+            ui.label(local_time(row["created_at"])).classes("text-xs w-32")
             ui.label(row["image_id"]).classes("font-semibold text-sm w-20")
             ui.label(f'Case: {row["patient_id"]}').classes("text-sm w-40")
             ui.badge(row["prediction_label"]).style(f"background:{color}!important;color:#fff!important")
@@ -180,13 +204,15 @@ def _render_form(
                     "click", lambda u=api_client.xai_panel_url(record["image_id"]): open_lightbox(u)
                 ).tooltip("Click to view enlarged")
                 ui.label(
-                    "Grad-CAM++, Grad-CAM and Eigen-CAM (control) run "
-                    "independently, plus their consensus region and "
-                    "acetowhite overlap. Runs on the full, uncropped frame "
-                    "+ its ROI mask (not the cropped input the "
-                    "classification here uses), so its own P(high-grade) "
-                    "can read slightly differently — both are genuine, "
-                    "they answer different questions."
+                    "Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM "
+                    "(class-agnostic control) run independently; the three "
+                    "class-specific methods form the consensus region and "
+                    "MERGE, plus the acetowhite overlap. Runs on the full frame "
+                    "+ its hand-drawn ROI mask (used only to measure attention "
+                    "outside the cervix). The default model classifies that "
+                    "same full frame, so P(high-grade) matches; only the "
+                    "baseline model (ROI-cropped input) can read slightly "
+                    "differently."
                 ).classes("text-xs text-grey-6 italic")
             with ui.column().classes("gap-2"):
                 ui.badge(record["prediction_label"]).style(
@@ -194,12 +220,12 @@ def _render_form(
                 )
                 ui.label(f'AI confidence: {record["confidence"]:.1%}').classes("text-sm")
                 ui.label(f'Threshold: {record["threshold"]:.2f}').classes("text-sm")
-                ui.label(f'Region: {record["bounding_box"]}').classes("text-sm")
+                ui.label(f'Tissue bounding box (px): {record["bounding_box"]}').classes("text-sm")
                 ui.label(f'Recommendation: {record["recommendation"]}').classes("text-sm text-grey-6")
 
         ui.separator().classes("my-2")
         ui.label("Evaluation").classes("font-semibold")
-        specialist = ui.input("Specialist id", value="Dr. Raj Kumar").props("dense").classes("w-48")
+        specialist = ui.input("Specialist id (pseudonymous)", value="specialist-01").props("dense").classes("w-48")
 
         ui.label("1. Action").classes("font-semibold text-sm mt-2")
         action = ui.radio(_ACTIONS, value=_ACTIONS[0]).props("inline")

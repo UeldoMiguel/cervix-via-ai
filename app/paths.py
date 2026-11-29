@@ -45,7 +45,12 @@ if ACTIVE_MODEL not in MODELS:
 _CHECKPOINT_FILE, _THRESHOLD = MODELS[ACTIVE_MODEL]
 
 CHECKPOINT_PATH = REPO_ROOT / "ai" / "checkpoints" / _CHECKPOINT_FILE
-ROI_DIR = REPO_ROOT / "data" / "roi_auto"
+#: Cervix ROI masks. `best` uses the hand-drawn masks (data/roi_manual,
+#: copied from RESNET+GRADCAM/outputs/roi_manual); its classification does
+#: not read them (trained without ROI crop), only the acetowhite overlay and
+#: the XAI panel do. `baseline` keeps the SAM masks it was trained to crop
+#: with (data/roi_auto), so its results stay exactly as they were.
+ROI_DIR = REPO_ROOT / "data" / ("roi_manual" if ACTIVE_MODEL == "best" else "roi_auto")
 DEMO_IMAGE_DIR = REPO_ROOT / "data" / "demo"
 OUTPUTS_DIR = REPO_ROOT / "outputs"
 DATABASE_PATH = REPO_ROOT / "data" / "app.db"

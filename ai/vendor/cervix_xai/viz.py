@@ -93,10 +93,10 @@ def build_total_merge(explanation: dict[str, Any]) -> np.ndarray:
         for rank, region in enumerate(regions):
             x0, y0, x1, y1 = region["bbox"]
             cv2.rectangle(merged, (x0, y0), (x1, y1), (255, 255, 255), thickness)
-            text = f"CONSENSO {rank + 1}: {region['score']:.2f}"
+            text = f"CONSENSUS {rank + 1}: {region['score']:.2f}"
             white = region.get("acetowhite_coverage")
             if white is not None and np.isfinite(white):
-                text += f" | AB {white:.0%}"
+                text += f" | AW {white:.0%}"
             (tw, th), _ = cv2.getTextSize(text, font, scale, thickness)
             ty = y1 + th + 8 if y1 + th + 12 < merged.shape[0] else y0 - 8
             cv2.rectangle(merged, (x0, ty - th - 5), (x0 + tw + 8, ty + 5),
@@ -113,11 +113,11 @@ def _total_merge_caption(explanation: dict[str, Any]) -> str:
     masked = explanation.get("maps_masked_to_roi", False)
     area = sum(r["area_frac"] for r in regions)
     return (
-        "MERGE — TODAS AS METODOLOGIAS\n"
-        f"{len(by_method)} metodo(s) + acetobranco + ROI"
-        f"{' (leitura restrita a ROI)' if masked else ''}\n"
-        f"consenso: {len(regions)} regiao(oes), {area:.1%} do quadro  |  "
-        f"vazamento medio = {metrics.get('roi_leakage_mean', float('nan')):.1%}"
+        "MERGE — ALL METHODS\n"
+        f"{len(by_method)} method(s) + acetowhite + ROI"
+        f"{' (reading restricted to ROI)' if masked else ''}\n"
+        f"consensus: {len(regions)} region(s), {area:.1%} of frame  |  "
+        f"mean leakage = {metrics.get('roi_leakage_mean', float('nan')):.1%}"
     )
 
 
@@ -129,7 +129,7 @@ def save_explanation_panel(
     """Painel completo: deteccao, ROI, acetobranco, cada CAM, consenso e IG."""
     image_rgb = to_uint8(explanation["image_rgb"])
     metrics = explanation.get("metrics", {})
-    panels: list[tuple[str, Any, str]] = [("image", image_rgb, "Imagem Original")]
+    panels: list[tuple[str, Any, str]] = [("image", image_rgb, "Original Image")]
 
     regions = explanation.get("regions") or []
     by_method = explanation.get("regions_by_method") or {}
@@ -138,28 +138,29 @@ def save_explanation_panel(
         total = sum(r["area_frac"] for r in regions)
         panels.append((
             "image", draw_regions(image_rgb, regions),
-            f"Regioes detectadas ({len(regions)})\n"
-            f"consenso de {regions[0].get('n_methods', 1)} metodo(s) | "
-            f"area = {total:.1%}   (AB = acetobranco)",
+            f"Detected regions ({len(regions)})\n"
+            f"consensus of {regions[0].get('n_methods', 1)} method(s) | "
+            f"area = {total:.1%}   (AW = acetowhite)",
         ))
     elif explanation.get("cams"):
         panels.append(("image", image_rgb,
-                       "Nenhuma regiao acima do consenso\n(reduza --min-methods)"))
+                       "No region above consensus\n(lower --min-methods)"))
 
     if by_method:
         resumo = " | ".join(f"{m}:{len(r)}" for m, r in by_method.items())
         panels.append(("image", draw_regions_by_method(image_rgb, by_method),
-                       f"Caixas por metodo (area individual)\n{resumo}"))
+                       f"Boxes per method (individual area)\n{resumo}"))
 
     white_mask = explanation.get("acetowhite_mask")
     if white_mask is not None:
         frac = metrics.get("acetowhite_fraction", float("nan"))
         panels.append(("image", draw_mask_contour(image_rgb, white_mask, (0, 255, 255)),
-                       f"Epitelio acetobranco (CIELAB)\n{frac:.1%} da ROI"))
+                       f"Acetowhite epithelium (CIELAB)\n{frac:.1%} of ROI"))
 
     roi = explanation.get("roi")
     if roi is not None:
         origem = explanation.get("roi_source", "automatica")
+        origem = {"automatica": "automatic"}.get(origem, origem)
         panels.append(("image", draw_mask_contour(image_rgb, roi, (255, 220, 0)),
                        f"ROI ({origem})"))
 
@@ -169,37 +170,37 @@ def save_explanation_panel(
         if by_method:
             vis = draw_regions_by_method(vis, by_method, legend=False)
         panels.append(("image", vis,
-                       "Fusao CAM x acetobranco\n(base do score das regioes)"))
+                       "CAM x acetowhite fusion\n(basis of the region score)"))
 
     for method, cam_map in (explanation.get("cams") or {}).items():
         leak = metrics.get(f"roi_leakage_{method}", float("nan"))
-        tag = "  [controle]" if method in CLASS_AGNOSTIC else ""
+        tag = "  [control]" if method in CLASS_AGNOSTIC else ""
         panels.append(("image", overlay_heatmap(image_rgb, cam_map),
-                       f"{method}{tag}\nvazamento fora-ROI = {leak:.1%}"))
+                       f"{method}{tag}\nout-of-ROI leakage = {leak:.1%}"))
 
     if "consensus" in explanation:
         vis = overlay_heatmap(image_rgb, explanation["consensus"])
         if by_method:
             vis = draw_regions_by_method(vis, by_method, legend=False)
-        panels.append(("image", vis, "Consenso (metodos de classe)"))
+        panels.append(("image", vis, "Consensus (class-specific methods)"))
 
     if "occlusion" in explanation:
         primary = explanation.get("metrics", {}).get("road_method")
         dice = metrics.get(f"dice_{primary}_vs_occlusion", float("nan")) if primary else float("nan")
         panels.append(("image", overlay_heatmap(image_rgb, explanation["occlusion"]),
-                       "Occlusion Sensitivity (validação qualitativa)\n"
-                       "queda de confiança ao tampar cada bloco"
+                       "Occlusion Sensitivity (qualitative check)\n"
+                       "confidence drop when each block is masked"
                        + (f" | Dice x {primary} = {dice:.2f}" if primary else "")))
 
     if "ig" in explanation:
         neg = metrics.get("ig_negative_mass_fraction", float("nan"))
         panels.append(("signed", explanation["ig"],
                        "Integrated Gradients (superpixels)\n"
-                       f"vermelho = a favor | azul = contra ({neg:.0%} da massa)"))
+                       f"red = for | blue = against ({neg:.0%} of mass)"))
 
     for i, concept in enumerate(explanation.get("concepts") or []):
         panels.append(("image", overlay_heatmap(image_rgb, concept),
-                       f"Conceito DFF {i + 1}  [exploratorio]"))
+                       f"DFF concept {i + 1}  [exploratory]"))
 
     # --- Ultimo painel: merge de todas as metodologias ---
     panels.append(("image", build_total_merge(explanation),
@@ -207,9 +208,12 @@ def save_explanation_panel(
 
     if not suptitle:
         verdict = metrics.get("conformal_verdict")
+        verdict = {"alto_grau": "high-grade", "negativo": "negative",
+                   "indeterminado": "indeterminate",
+                   "fora_de_distribuicao": "out-of-distribution"}.get(verdict, verdict)
         extra = f"  |  conformal: {verdict}" if verdict else ""
-        suptitle = (f"Explicabilidade — P(alto grau) = {explanation['prob']:.3f}  |  "
-                    f"direcao: {explanation['explained_direction']}{extra}")
+        suptitle = (f"Explainability — P(high-grade) = {explanation['prob']:.3f}  |  "
+                    f"direction: {explanation['explained_direction']}{extra}")
 
     return _grid(panels, image_rgb, suptitle, Path(save_path))
 

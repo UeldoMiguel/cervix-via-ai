@@ -19,10 +19,10 @@ class PredictRequest(BaseModel):
         ...,
         description=(
             "One of the frozen demo image ids (see GET /demo-images). "
-            "Arbitrary uploads are not supported in this MVP — the model "
-            "requires a precomputed ROI mask, which only the demo set has."
+            "Arbitrary uploads are not supported in this MVP — only the "
+            "registered demo set (each image with its curated ROI mask)."
         ),
-        examples=["AAFQ5"],
+        examples=["AABY1"],
     )
     device_id: str | None = Field(
         default=None,
@@ -166,3 +166,5 @@ class HealthResponse(BaseModel):
     image_size: int
     device: str
     classification_threshold: float
+    active_model: str = "best"  # CERVIX_MODEL (app/paths.py)
+    roi_crop: bool = False      # checkpoint's own `recortar_roi`

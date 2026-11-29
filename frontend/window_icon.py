@@ -4,9 +4,7 @@ The native window is spawned via pywebview under `pythonw`, so without this
 the taskbar shows the Python interpreter's own icon instead of the app's.
 Fix = a private AppUserModelID (set BEFORE the window exists) + WM_SETICON
 on each window of the process, with the .ico loaded from disk. Everything is
-wrapped in try/except and only runs on Windows. Same pattern as the sibling
-`cachoeirinha-regulation` dashboard's `window_icon.py`, per the project
-plan's instruction to reuse it (§10, §16).
+wrapped in try/except and only runs on Windows.
 """
 from __future__ import annotations
 

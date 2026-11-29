@@ -1,7 +1,6 @@
 # FHIR mapping (MVP profile)
 
-Full rationale: `../Cervix-VIA_AI_Project_Plan.md` §9. Same table format as
-the sibling `cachoeirinha-regulation` project's own `docs/fhir-mapping.md`.
+Full rationale: `../Cervix-VIA_AI_Project_Plan.md` §9.
 
 ## Resource profile
 
@@ -20,9 +19,8 @@ DICOM server) — see `docs/architecture.md`'s DICOM note. `Media` is the FHIR
 R4 resource meant for exactly this case: one clinical photograph.
 
 **Resources explicitly not built** (out of MVP scope, project plan §9/§24):
-`Practitioner`, `RiskAssessment` (a natural P2 extension — `cachoeirinha-regulation`
-already uses it for its own model output, so there's a working precedent to
-follow), `Condition`, `ServiceRequest`.
+`Practitioner`, `RiskAssessment` (a natural P2 extension for the model's
+own output), `Condition`, `ServiceRequest`.
 
 ## Terminology — real codes, with their verification status stated plainly
 

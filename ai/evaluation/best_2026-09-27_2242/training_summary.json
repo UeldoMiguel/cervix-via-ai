@@ -1,0 +1,214 @@
+{
+  "checkpoint": "best_model.pt",
+  "device": "cuda",
+  "elapsed_seconds": 3158.2306916713715,
+  "architecture": "efficientnet_b4",
+  "positive_class_weight": 1.6346153846153846,
+  "min_sensitivity_threshold": 0.8,
+  "min_specificity_threshold": 0.0,
+  "peso_sensibilidade": 0.0,
+  "peso_especificidade": 0.0,
+  "peso_auc": 0.0,
+  "peso_f1": 0.0,
+  "selecionar_por_auc": false,
+  "optimizer_type": "adamw",
+  "optimizer_beta1": 0.85,
+  "optimizer_beta2": 0.999,
+  "best_epoch": 30,
+  "best_auc": 0.8434343434343434,
+  "best_threshold": 0.4700000000000001,
+  "best_selection_score": 0.8461538461538461,
+  "best_selection_atingiu_piso_sensibilidade": true,
+  "best_selection_desempate": {
+    "f1": 0.8461538461538461,
+    "auc": 0.8434343434343434,
+    "sensibilidade": 1.0,
+    "especificidade": 0.7777777777777778
+  },
+  "results": {
+    "val": {
+      "image_level": {
+        "n": 51,
+        "threshold": 0.4700000000000001,
+        "accuracy": 0.8235294117647058,
+        "balanced_accuracy": 0.8428571428571427,
+        "sensitivity_recall": 0.9523809523809523,
+        "specificity": 0.7333333333333333,
+        "precision_ppv": 0.7142857142857143,
+        "npv": 0.9565217391304348,
+        "f1": 0.8163265306122449,
+        "brier_score": 0.2008414436954796,
+        "tn": 22,
+        "fp": 8,
+        "fn": 1,
+        "tp": 20,
+        "roc_auc": 0.8460317460317459,
+        "average_precision": 0.6767697552760433
+      },
+      "case_level": {
+        "n": 29,
+        "threshold": 0.4700000000000001,
+        "accuracy": 0.8620689655172413,
+        "balanced_accuracy": 0.8888888888888888,
+        "sensitivity_recall": 1.0,
+        "specificity": 0.7777777777777778,
+        "precision_ppv": 0.7333333333333333,
+        "npv": 1.0,
+        "f1": 0.8461538461538461,
+        "brier_score": 0.2046773742945161,
+        "tn": 14,
+        "fp": 4,
+        "fn": 0,
+        "tp": 11,
+        "roc_auc": 0.8434343434343434,
+        "average_precision": 0.6504230617866982
+      },
+      "case_level_confidence_intervals": {
+        "roc_auc": {
+          "lower_95": 0.6532085020242915,
+          "upper_95": 0.9896969696969697
+        },
+        "average_precision": {
+          "lower_95": 0.42033227495543674,
+          "upper_95": 0.9863647523786843
+        },
+        "sensitivity_recall": {
+          "lower_95": 1.0,
+          "upper_95": 1.0
+        },
+        "specificity": {
+          "lower_95": 0.5625,
+          "upper_95": 0.9487499999999999
+        },
+        "precision_ppv": {
+          "lower_95": 0.5,
+          "upper_95": 0.9394301470588234
+        },
+        "npv": {
+          "lower_95": 1.0,
+          "upper_95": 1.0
+        },
+        "f1": {
+          "lower_95": 0.6666666666666666,
+          "upper_95": 0.9687683284457478
+        },
+        "balanced_accuracy": {
+          "lower_95": 0.78125,
+          "upper_95": 0.9743749999999999
+        },
+        "brier_score": {
+          "lower_95": 0.1755482001334576,
+          "upper_95": 0.23803250188929134
+        }
+      }
+    },
+    "test": {
+      "image_level": {
+        "n": 37,
+        "threshold": 0.4700000000000001,
+        "accuracy": 0.8108108108108109,
+        "balanced_accuracy": 0.7961309523809523,
+        "sensitivity_recall": 0.6875,
+        "specificity": 0.9047619047619048,
+        "precision_ppv": 0.8461538461538461,
+        "npv": 0.7916666666666666,
+        "f1": 0.7586206896551724,
+        "brier_score": 0.17858603970436518,
+        "tn": 19,
+        "fp": 2,
+        "fn": 5,
+        "tp": 11,
+        "roc_auc": 0.9166666666666667,
+        "average_precision": 0.8810624294207423
+      },
+      "case_level": {
+        "n": 30,
+        "threshold": 0.4700000000000001,
+        "accuracy": 0.7666666666666667,
+        "balanced_accuracy": 0.7200956937799043,
+        "sensitivity_recall": 0.5454545454545454,
+        "specificity": 0.8947368421052632,
+        "precision_ppv": 0.75,
+        "npv": 0.7727272727272727,
+        "f1": 0.631578947368421,
+        "brier_score": 0.18047276616716335,
+        "tn": 17,
+        "fp": 2,
+        "fn": 5,
+        "tp": 6,
+        "roc_auc": 0.9138755980861244,
+        "average_precision": 0.8417895532868795
+      },
+      "case_level_confidence_intervals": {
+        "roc_auc": {
+          "lower_95": 0.7799497607655502,
+          "upper_95": 1.0
+        },
+        "average_precision": {
+          "lower_95": 0.6270913355967704,
+          "upper_95": 0.9999999999999999
+        },
+        "sensitivity_recall": {
+          "lower_95": 0.2727272727272727,
+          "upper_95": 0.8181818181818182
+        },
+        "specificity": {
+          "lower_95": 0.7451388888888889,
+          "upper_95": 1.0
+        },
+        "precision_ppv": {
+          "lower_95": 0.42857142857142855,
+          "upper_95": 1.0
+        },
+        "npv": {
+          "lower_95": 0.6,
+          "upper_95": 0.933932461873638
+        },
+        "f1": {
+          "lower_95": 0.35802139037433156,
+          "upper_95": 0.8333333333333334
+        },
+        "balanced_accuracy": {
+          "lower_95": 0.5552764486975014,
+          "upper_95": 0.8779090909090909
+        },
+        "brier_score": {
+          "lower_95": 0.1521562926533048,
+          "upper_95": 0.21357094759129913
+        }
+      }
+    },
+    "case_distribution": [
+      {
+        "split": "test",
+        "label": "high_grade_or_cancer",
+        "cases": 11
+      },
+      {
+        "split": "test",
+        "label": "negative_or_low_grade",
+        "cases": 19
+      },
+      {
+        "split": "train",
+        "label": "high_grade_or_cancer",
+        "cases": 52
+      },
+      {
+        "split": "train",
+        "label": "negative_or_low_grade",
+        "cases": 85
+      },
+      {
+        "split": "val",
+        "label": "high_grade_or_cancer",
+        "cases": 11
+      },
+      {
+        "split": "val",
+        "label": "negative_or_low_grade",
+        "cases": 18
+      }
+    ]
+  }
+}

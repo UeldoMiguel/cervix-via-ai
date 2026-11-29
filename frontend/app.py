@@ -1,11 +1,8 @@
 """Cervix-VIA AI — clinical dashboard entrypoint (NiceGUI).
 
-Same native/browser dual-mode convention as the sibling
-`cachoeirinha-regulation` dashboard (`APP_NATIVE`) and the dissertation's
-own `cervix_gui` panel — same house pattern, applied here per the project
-plan's instruction to reuse it (§10, §16). The native window also reuses
-that sibling's `window_icon` module (taskbar icon via AppUserModelID +
-WM_SETICON) and opens fullscreen.
+Native/browser dual mode (`APP_NATIVE`). The native window sets its own
+taskbar icon (`window_icon`: AppUserModelID + WM_SETICON) and opens
+fullscreen.
 
 Modes:
     APP_NATIVE=1 (default)  native desktop window (pywebview), fullscreen.
@@ -75,7 +72,7 @@ def _run_ui(port: int) -> None:
         window_icon.set_app_id()
         if ICON_ICO.exists():
             window_icon.apply_when_window_opens(ICON_ICO)
-        # Fullscreen is the default opening mode (like the sibling panels).
+        # Fullscreen is the default opening mode.
         # The in-app header still has its own nav — no OS chrome is needed.
         params.update(native=True, fullscreen=True, window_size=(WINDOW_WIDTH, WINDOW_HEIGHT), port=0)
     else:

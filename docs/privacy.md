@@ -36,7 +36,7 @@ folder from being committed by accident.
 The MVP API has **no authentication** — appropriate for a local, single-user
 academic demo, explicitly **not** appropriate for any deployment handling
 real patient data. A production iteration would need at minimum: API-key or
-OAuth2 client-credential auth on every route, TLS termination, and role-based
+OAuth2 client-credential auth on every route, Transport Layer Security (TLS) termination, and role-based
 access on the dashboard (clinician vs. administrator). This gap is
 documented, not silently assumed acceptable — see Limitations below.
 

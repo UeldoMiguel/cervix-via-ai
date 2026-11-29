@@ -1,14 +1,8 @@
-"""Home screen — launcher card grid.
-
-Same pattern as the sibling `cachoeirinha-regulation` dashboard's own
-`home.py` (Regulação de Exames / Painel Cervix AI / Simulação de
-Investimentos house style): a centred title and a grid of large cards that
-scale on hover and navigate on click.
+"""Home screen — launcher card grid: a centred title and a grid of large
+cards that scale on hover and navigate on click.
 
 Each card shows ONLY a representative icon and the screen name in
-uppercase — no numbers, no KPIs (those live on the Overview screen,
-exactly like the sibling project keeps them on its own separate
-`overview.py` rather than on `home.py`).
+uppercase — no numbers, no KPIs (those live on the Overview screen).
 """
 from __future__ import annotations
 
@@ -50,22 +44,22 @@ def _card(color: str, icon: str, name: str, route: str) -> None:
 def page() -> None:
     with montar_layout("/", show_pipeline_strip=False):
         with ui.column().classes("w-full items-center gap-2 mt-4 mb-8"):
-            ui.label("CERVIX -VIA AI").classes(
+            ui.label("CERVIX - VIA AI").classes(
                 "cva-title text-5xl font-bold text-center leading-tight")
             ui.label(
                 "Intelligent Digital Health System for Cervical Cancer "
                 "Screening Using AI and IoHT"
             ).classes("text-grey-6 text-2xl text-center max-w-[980px]")
             ui.label(
-                "An AI-Assisted, IoHT-Connected System for Visual Cervical Screening"
-            ).classes("text-grey-6 text-lg italic text-center")
-            ui.label(
                 "Objective: connect every step from image capture at the point "
                 "of care to a specialist's final clinical decision, over "
-                "standard REST/HL7 FHIR interoperability. Pick a screen below "
-                "to open it — they follow the pipeline left to right, top to "
-                "bottom (see Overview for the full step-by-step walkthrough)."
+                "HL7 FHIR (REST) and DICOM interoperability."
             ).classes("text-base text-grey-6 text-center max-w-[980px]")
+            ui.label(
+                "Academic prototype — AI-assisted assessment, not a diagnosis; "
+                "not registered with ANVISA as software as a medical device "
+                "(RDC 657/2022)."
+            ).classes("text-sm text-amber-600 text-center max-w-[980px]")
 
         with ui.row().classes("flex-wrap justify-center gap-8 w-full max-w-[1108px] mx-auto"):
             for key, icon, name, route in _CARDS:

@@ -47,7 +47,7 @@ against the checkpoint's own recorded test-set predictions before trusting it:
    is the same class of bug `ai/vendor/PROVENANCE.md`'s "Fourth finding"
    documented as a carried, unfixed limitation). That trade-off is no
    longer necessary: `cervix_xai.utils.resize_from_letterbox` (re-vendored
-   from the sibling dissertation project once it fixed this upstream) first
+   from upstream once it was fixed there, see ai/vendor/PROVENANCE.md) first
    crops the real content back out of the square, THEN resizes that
    sub-region onto the original dimensions — recovering the actual crop,
    letterbox bars and all, with no padding artifact and no distortion.
@@ -77,7 +77,7 @@ import torch
 from PIL import Image
 
 from .. import paths
-from ..paths import CHECKPOINT_PATH, CLASSIFICATION_THRESHOLD, OUTPUTS_DIR, ROI_DIR
+from ..paths import ACTIVE_MODEL, CHECKPOINT_PATH, CLASSIFICATION_THRESHOLD, OUTPUTS_DIR, ROI_DIR
 
 from cervix.data.transforms import build_transforms
 from cervix.inference import load_checkpoint_model
@@ -93,7 +93,7 @@ from cervix_xai.detection import draw_mask_contour
 def _acetowhite_overlay(raw_rgb: np.ndarray, roi_mask: np.ndarray | None) -> np.ndarray:
     """Cyan contour of the acetowhite (CIELAB) epithelium on the RAW,
     uncropped frame — same recipe and framing as the "XAI multi-method
-    panel"'s own "Epitelio acetobranco (CIELAB)" cell (see
+    panel"'s own "Acetowhite epithelium (CIELAB)" cell (see
     `cervix_xai.viz`'s panel builder, which draws that cell with this exact
     same `draw_mask_contour(image_rgb, acetowhite_mask(...))` call on the
     same raw image + ROI mask) — reusing that function here, rather than a
@@ -142,6 +142,8 @@ def warm_up() -> dict[str, Any]:
         "image_size": int(ckpt["image_size"]),
         "device": str(device),
         "classification_threshold": CLASSIFICATION_THRESHOLD,
+        "active_model": ACTIVE_MODEL,
+        "roi_crop": bool(ckpt.get("recortar_roi", False)),
     }
 
 

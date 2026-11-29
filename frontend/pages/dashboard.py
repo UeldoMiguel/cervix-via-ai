@@ -4,8 +4,7 @@ assessment end to end — image, heatmap, classification, confidence,
 findings, exam metadata, and the generated FHIR resource, all on one screen.
 
 Moved off `/` to make room for the launcher Home screen (`pages/home.py`),
-matching the sibling `cachoeirinha-regulation` dashboard's own split between
-a card-grid `/` and its individual feature pages. Absorbed the former
+a card-grid `/` in front of the individual feature pages. Absorbed the former
 `telemedicine.py` page: both screens triggered the same DEVICE -> API -> AI
 flow, so keeping them separate was duplication, not two different steps —
 the imaging-device card and consultation framing that page added now live
@@ -23,7 +22,7 @@ from device_simulator import CervicalImagingDeviceSimulator, DeviceProfile
 from .. import api_client, pipeline_state
 from ..config import DEVICE_CAMERA_IMAGE, LABEL_COLOR, api_base_url
 from ..layout import disclaimer_banner, montar_layout, next_page_button
-from ..widgets import open_lightbox, pipeline_strip, pipeline_tag, privacy_note
+from ..widgets import footnote_refs, open_lightbox, pipeline_strip, pipeline_tag, privacy_note, local_time
 
 #: The last capture run this session, module-level (not a local variable
 #: inside `page()`) for the same reason `pipeline_state.py` and
@@ -95,13 +94,22 @@ def page() -> None:
         disclaimer_banner()
         privacy_note(
             "Privacy (LGPD/HIPAA): the image behind every capture here is "
-            "sensitive personal health data (LGPD Art. 5, II; HIPAA PHI) "
+            "sensitive personal data (\"dado pessoal sensível\", LGPD Art. "
+            "5, II, and Art. 11 [1]) and protected health information under "
+            "HIPAA when linked to an individual [2] "
             "— a real, de-identified photograph of a real patient from the "
             "public IARC dataset, not a synthetic image. This demo never "
             "images a new real patient: it replays the same frozen, "
             "pseudonymous IARC cases every time rather than capturing a "
             "live one. See docs/privacy.md."
         )
+        footnote_refs([
+            "Brasil. Lei nº 13.709, de 14 de agosto de 2018 (Lei Geral de "
+            "Proteção de Dados Pessoais — LGPD). Diário Oficial da União.",
+            "U.S. Department of Health and Human Services (2002). "
+            "Standards for Privacy of Individually Identifiable Health "
+            "Information (HIPAA Privacy Rule), 45 C.F.R. Parts 160 and 164.",
+        ])
 
         with ui.row().classes("w-full gap-4 flex-wrap items-start"):
             with ui.card().classes("cva-card p-4 items-center"):
@@ -123,7 +131,15 @@ def page() -> None:
                 images = api_client.demo_images()
                 options = {img["image_id"]: f'{img["image_id"]} — {img["role"]}' for img in images}
                 image_ids = list(options.keys())
-                default_id = image_ids[_STATE["next_index"] % len(image_ids)]
+                # While a result is on screen, the dropdown shows THAT image,
+                # so the list and the result below never disagree; with no
+                # result yet, it starts at the rotating default.
+                _last = _STATE["last"]
+                _last_id = _last["capture"]["image_id"] if _last else None
+                default_id = (
+                    _last_id if _last_id in options
+                    else image_ids[_STATE["next_index"] % len(image_ids)]
+                )
 
                 with ui.row().classes("items-center gap-3 flex-wrap"):
                     selected = ui.select(options, value=default_id, label="Demo image").classes("w-96")
@@ -141,6 +157,15 @@ def page() -> None:
                 return
 
             capture = record["capture"]
+            if selected.value != capture["image_id"]:
+                # A different image was picked but not run yet: hide the old
+                # result instead of showing it under the new selection.
+                with results_area:
+                    ui.label(
+                        f"{selected.value} selected — press \"Simulate Capture & "
+                        "Run AI Assessment\" to run it."
+                    ).classes("text-grey-6 italic")
+                return
             result = record["result"]
             label = result["label"]
             color = LABEL_COLOR.get(label, "#666")
@@ -186,16 +211,17 @@ def page() -> None:
                             "click", lambda u=api_client.xai_panel_url(capture["image_id"]): open_lightbox(u)
                         ).tooltip("Click to view enlarged")
                         ui.label(
-                            "Grad-CAM++, Grad-CAM and Eigen-CAM (control) run "
-                            "independently, plus their consensus region and "
-                            "acetowhite overlap — the same tool used to pick "
-                            "the demo images with the strongest cross-method "
-                            "agreement (see data/demo/README.md). Runs on the "
-                            "full, uncropped frame + its ROI mask (not the "
-                            "cropped input the classification above uses), so "
-                            "its own P(high-grade) can read slightly "
-                            "differently from the result above — both are "
-                            "genuine, they answer different questions."
+                            "Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM "
+                            "(class-agnostic control) run independently; the three "
+                            "class-specific methods form the consensus region and "
+                            "MERGE, plus the acetowhite overlap — the same tool used to "
+                            "pick the demo images with the strongest cross-method "
+                            "agreement (see data/demo/README.md). Runs on the full "
+                            "frame + its hand-drawn ROI mask (used only to measure "
+                            "attention outside the cervix). The default model "
+                            "classifies that same full frame, so P(high-grade) matches; "
+                            "only the baseline model (ROI-cropped input) can read "
+                            "slightly differently."
                         ).classes("text-xs text-grey-6 italic mt-1")
 
                 with ui.card().classes("cva-card w-full p-4"):
@@ -215,8 +241,9 @@ def page() -> None:
                             ui.label(str(result["region"])).classes("text-lg")
                     ui.label(f'Recommendation: {result["recommendation"]}').classes("text-base mt-2")
                     ui.label(
-                        "Next: Data Acquisition (archive) -> Transmission "
-                        "(REST/FHIR) -> Specialist Evaluation."
+                        "Next: Data Acquisition (archive) -> DICOM Conversion "
+                        "-> Transmission (REST/FHIR) -> Specialist Evaluation "
+                        "-> Results."
                     ).classes("text-xs text-grey-6 mt-1")
                     ui.button(
                         "Go to Specialist Evaluation", icon="fact_check",
@@ -230,7 +257,7 @@ def page() -> None:
                             ("Exam id", result["exam_id"]),
                             ("Patient id (pseudonymous)", capture["patient_ref"]),
                             ("Device id", capture["device_id"]),
-                            ("Captured at (UTC)", capture["captured_at"]),
+                            ("Captured at (local time)", local_time(capture["captured_at"], seconds=True)),
                             ("Image type", capture["image_type"]),
                             ("Resolution (raw capture)", capture["resolution"]),
                             ("Model version", result["model_version"]),
@@ -243,14 +270,17 @@ def page() -> None:
                 with ui.card().classes("cva-card w-full p-4"):
                     ui.label("4. Generated FHIR resources").classes("text-lg font-semibold")
                     ui.label(
-                        "Patient, Device, Encounter, Observation, DiagnosticReport, "
-                        "Media — fetched live from GET /fhir/examinations/{exam_id}."
+                        "Patient, Device, Encounter, Observation, DiagnosticReport "
+                        "and two Media resources (the original JPEG and its DICOM "
+                        "Secondary Capture) — fetched live from GET "
+                        "/fhir/examinations/{exam_id}."
                     ).classes("text-sm text-grey-6")
                     bundle = api_client.fhir_examination_bundle(result["exam_id"])
                     with ui.expansion("Show FHIR Bundle JSON", icon="description").classes("w-full"):
                         ui.code(json.dumps(bundle, indent=2), language="json").classes("w-full")
 
         render_results()
+        selected.on_value_change(lambda _: render_results.refresh())
 
         async def on_run() -> None:
             run_button.props("loading")
@@ -275,7 +305,7 @@ def page() -> None:
                 for i in range(pipeline_state.FHIR_STAGE + 1):
                     pipeline_state.set_stage(i, spinning=True)
                     pipeline_flow.refresh()
-                    await asyncio.sleep(1)
+                    await asyncio.sleep(0.5)
                     pipeline_state.set_stage(i, spinning=False)
                     pipeline_flow.refresh()
 

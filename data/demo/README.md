@@ -20,22 +20,38 @@ CAM outside the ROI (plus, for high-grade, the share of the consensus map
 on CIELAB acetowhite epithelium). Every predicted label matches the
 annotation (12/12). `AAGF1` is also in the baseline set.
 
-| File | Case | Annotation | P(high-grade) | XAI Dice (mean of 3 pairs) | CAM outside ROI |
+ROI: since 2026-11-28 this set uses the hand-drawn cervix masks in
+`../roi_manual/` (from `RESNET+GRADCAM/outputs/roi_manual`). The model does
+not read the ROI to classify (trained without ROI crop), so P and labels are
+unchanged; the Dice and out-of-ROI columns below are re-measured with those
+masks (mean out-of-ROI 0.17 with the SAM masks, 0.15 with the drawn ones).
+Since 2026-11-28 the XAI panel also runs HiResCAM (before Eigen-CAM); it is
+class-specific, so it joins the consensus regions and MERGE panels, and the
+Dice column is the mean over the 6 pairs of the 4 CAM methods (mean out-of-ROI
+with HiResCAM: 0.14).
+
+| File | Case | Annotation | P(high-grade) | XAI Dice (mean of 6 pairs, 4 CAMs) | CAM outside ROI |
 |---|---|---|---|---|---|
-| `AABY1.jpg` | iarc_case_143 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.802 | 0.88 | 0.13 |
-| `AABU6.jpg` | iarc_case_107 | high_grade_or_cancer (Type 1 TZ; HSIL, congenital TZ) | 0.556 | 0.72 | 0.04 |
-| `AABV3.jpg` | iarc_case_110 | high_grade_or_cancer (Type 1 TZ; HSIL) | 0.589 | 0.60 | 0.28 |
-| `AADW3.jpg` | iarc_case_153 | high_grade_or_cancer (Type 3 TZ; suspicion of SCC) | 0.684 | 0.46 | 0.10 |
-| `AAHU6.jpg` | iarc_case_138 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.599 | 0.49 | 0.16 |
-| `AACX3.jpg` | iarc_case_196 | high_grade_or_cancer (HSIL recurrence after LLETZ) | 0.701 | 0.56 | 0.09 |
-| `AAIR2.jpg` | iarc_case_023 | negative_or_low_grade (Type 1 TZ; normal) | 0.314 | 0.88 | 0.11 |
-| `AAAV0.jpg` | iarc_case_070 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.269 | 0.91 | 0.25 |
-| `AAAT3.jpg` | iarc_case_068 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.322 | 0.63 | 0.09 |
-| `AAGB5.jpg` | iarc_case_009 | negative_or_low_grade (Type 1 TZ; normal) | 0.282 | 0.67 | 0.13 |
-| `AAFL2.jpg` | iarc_case_048 | negative_or_low_grade (Type 1 TZ; normal) | 0.289 | 0.79 | 0.29 |
-| `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade (Type 1 TZ; normal) | 0.303 | 0.73 | 0.34 |
+| `AABY1.jpg` | iarc_case_143 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.802 | 0.89 | 0.12 |
+| `AABU6.jpg` | iarc_case_107 | high_grade_or_cancer (Type 1 TZ; HSIL, congenital TZ) | 0.556 | 0.73 | 0.02 |
+| `AABV3.jpg` | iarc_case_110 | high_grade_or_cancer (Type 1 TZ; HSIL) | 0.589 | 0.61 | 0.27 |
+| `AADW3.jpg` | iarc_case_153 | high_grade_or_cancer (Type 3 TZ; suspicion of SCC) | 0.684 | 0.52 | 0.07 |
+| `AAHU6.jpg` | iarc_case_138 | high_grade_or_cancer (Type 3 TZ; HSIL) | 0.599 | 0.52 | 0.06 |
+| `AACX3.jpg` | iarc_case_196 | high_grade_or_cancer (HSIL recurrence after LLETZ) | 0.701 | 0.62 | 0.05 |
+| `AAIR2.jpg` | iarc_case_023 | negative_or_low_grade (Type 1 TZ; normal) | 0.314 | 0.87 | 0.05 |
+| `AAAV0.jpg` | iarc_case_070 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.269 | 0.92 | 0.28 |
+| `AAAT3.jpg` | iarc_case_068 | negative_or_low_grade (Type 1 TZ; normal, candida) | 0.322 | 0.70 | 0.10 |
+| `AAGB5.jpg` | iarc_case_009 | negative_or_low_grade (Type 1 TZ; normal) | 0.282 | 0.70 | 0.12 |
+| `AAFL2.jpg` | iarc_case_048 | negative_or_low_grade (Type 1 TZ; normal) | 0.289 | 0.83 | 0.26 |
+| `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade (Type 1 TZ; normal) | 0.303 | 0.72 | 0.30 |
 
 ## Set for the `baseline` model (2026-09-07_1939, threshold 0.38)
+
+> **Not in the repository.** Only the 12 images of the `best` set above (and
+> their masks in `../roi_manual/`) are tracked in git. The baseline images below
+> and their SAM masks (`../roi_auto/`) stay on the authors' machines; to use
+> `CERVIX_MODEL=baseline` from a fresh clone, copy them from the IARC image
+> bank and generate the masks as described at the end of this file.
 
 Twelve images from the IARC Cervical Cancer Image Bank VIA subset — a
 deliberately balanced set, 6 `high_grade_or_cancer` / 6
@@ -82,7 +98,7 @@ per patient.
 | `AAIY2.jpg` | iarc_case_197 | negative_or_low_grade ("Recurrence after LLETZ") | 0.334 | negative_or_low_grade | **Clear negative** — post-treatment follow-up case, still correctly read as no current high-grade pattern. |
 | `AAJB2.jpg` | iarc_case_088 | negative_or_low_grade ("Type 1 TZ; LSIL") | 0.328 | negative_or_low_grade | **Clear negative** — Annotation is LSIL (a low-grade lesion), a slightly less clean "normal" than the others but still correctly classified. |
 | `AAIL3.jpg` | iarc_case_017 | negative_or_low_grade ("Type 1 TZ; normal") | 0.326 | negative_or_low_grade | **Clear negative.** |
-| `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade ("Type 1 TZ; normal") | 0.325 | negative_or_low_grade | **Clear negative.** |
+| `AAGF1.jpg` | iarc_case_012 | negative_or_low_grade ("Type 1 TZ; normal") | 0.325 | 0.72 | 0.30 |
 | `AADE0.jpg` | iarc_case_002 | negative_or_low_grade ("Type 1 TZ; normal") | 0.323 | negative_or_low_grade | **Clear negative** — replacement for `AAEF04` (case_043), which the model misclassified. |
 
 **Do not add more images to this folder without updating this table and

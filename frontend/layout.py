@@ -1,9 +1,7 @@
 """Shared page shell: header + left drawer + mandatory disclaimer banner.
 
-Structure mirrors the sibling `cachoeirinha-regulation` dashboard's
-`layout.py` (`montar_layout()`, `banner_apoio_decisao()`) — same pattern,
-applied to this project's own rule instead of that project's: every page
-that can show a classification carries `disclaimer_banner()`, matching
+`montar_layout()` builds the shell; every page that can show a
+classification carries `disclaimer_banner()`, matching
 project plan Rule 6/7 ("AI-assisted assessment — not a diagnosis"). It is
 not optional and not something a page can render conditionally.
 """
@@ -91,8 +89,8 @@ DISCLAIMER_TEXT = (
 
 
 def _window_buttons() -> None:
-    """Minimize / close — same as the sibling dashboard, needed because the
-    native window opens without an OS title bar."""
+    """Minimize / close — needed because the native window opens without an
+    OS title bar."""
 
     def _minimize() -> None:
         try:

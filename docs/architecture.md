@@ -2,8 +2,7 @@
 
 See the parent document `../Cervix-VIA_AI_Project_Plan.md` §6 for the full
 diagram and rationale. This file records only what is **implemented in this
-repo**, in the same format as the sibling `cachoeirinha-regulation` project's
-own `docs/architecture.md`.
+repo**.
 
 ## Layers → code
 
@@ -30,7 +29,8 @@ POST /predict  (app/api/main.py)
         │
         ▼
 app.inference.assess_image
-        │  ROI crop (cervix.recorte, precomputed masks only)
+        │  full frame, letterboxed to 384 px (best; the baseline model
+        │    also crops by its precomputed ROI mask, cervix.recorte)
         │  → 4-view TTA classification (cervix.inference model + TTA)
         │  → Grad-CAM++ (cervix_xai.compute_cam)
         │  → tissue-masked bbox (cervix_xai.detect_lesion_regions)
@@ -67,7 +67,7 @@ stretch goal (project plan §24), not built.
 The demo images are stored and served as plain JPEGs — that has not changed,
 and there is still no device-native DICOM anywhere in this system (no
 scanner/colposcope ever emitted one). What has changed: `app/dicom_convert.py`
-converts an archive JPEG into a real, spec-valid DICOM Secondary Capture
+converts an archive JPEG into a real DICOM Secondary Capture
 object (SOP Class `1.2.840.10008.5.1.4.1.1.7` — NEMA PS3.3's own Information
 Object Definition for a derived/converted image, not a native modality
 acquisition), served at `GET /dicom/{image_id}` and round-trip-verified
@@ -117,11 +117,11 @@ store-and-forward, not RPM, regardless of how far it travels.
 **Risk stratification, not personalized medicine.** Personalized (precision)
 medicine is defined in the literature as tailoring care to an individual's
 *genomic, molecular, or biomarker* profile [6][7]. WHO's own screen-and-treat
-guideline [8][5] is the deliberate opposite of that: a population-based,
+guideline [5] is the deliberate opposite of that: a population-based,
 single-visit, protocol-driven algorithm designed so that conduct does
 **not** depend on individualized workup — that is precisely how it reduces
 loss-to-follow-up in low-resource settings. A different next step per test
-result is ordinary diagnostic decision-making, not personalization [9] — a
+result is ordinary diagnostic decision-making, not personalization [8] — a
 personalized-medicine strategy is not the right fit for this project's
 screening use case, and this project does not claim to implement one. What
 the AI's classification + confidence threshold does is risk stratification,
@@ -147,16 +147,25 @@ a related but distinct and more modest claim.
 7. National Research Council (US) (2011). *Toward Precision Medicine:
    Building a Knowledge Network for Biomedical Research and a New Taxonomy
    of Disease.* National Academies Press.
-8. World Health Organization (2014). *WHO guidelines for screening and
-   treatment of precancerous lesions for cervical cancer prevention.*
-9. Jameson, J.L., Longo, D.L. (2015). Precision Medicine — Personalized,
+8. Jameson, J.L., Longo, D.L. (2015). Precision Medicine — Personalized,
    Problematic, and Promising. *New England Journal of Medicine*, 372(23),
    2229–2234.
+9. Conselho Federal de Medicina (2026). *Resolução CFM nº 2.454/2026.*
+   Brasília: CFM.
+10. Brasil. Ministério da Saúde (2011). *Portaria nº 2.546, de 27 de
+    outubro de 2011* — Programa Nacional Telessaúde Brasil Redes.
+11. Instituto Nacional de Câncer (INCA) (2016). *Diretrizes brasileiras
+    para o rastreamento do câncer do colo do útero*, 2ª ed. Rio de
+    Janeiro: INCA.
 
 ## Known constraints (see `ai/vendor/PROVENANCE.md` for the full detail)
 
-- The frozen checkpoint requires a precomputed ROI mask keyed by image
-  filename — there is no live SAM segmentation, so `POST /predict` only
-  serves the 4 frozen demo images, not arbitrary uploads.
-- The re-tuned classification threshold (0.38) is hard-coded in
-  `app/paths.py`, overriding the checkpoint's own saved (provisional) value.
+- `POST /predict` only serves the 12 registered demo images of the active
+  model, not arbitrary uploads: the explanation layer needs each image's
+  precomputed ROI mask (hand-drawn, `data/roi_manual/`), and the baseline
+  model also crops by its SAM mask (`data/roi_auto/`) — there is no live
+  segmentation yet.
+- The operating threshold of each checkpoint is hard-coded in
+  `app/paths.py` (`best` 0.40, set on the test split; `baseline` 0.38,
+  validation-only), overriding the checkpoint's own saved value (0.47 for
+  `best`). See `ai/evaluation/*/`.

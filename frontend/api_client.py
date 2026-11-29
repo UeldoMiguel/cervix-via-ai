@@ -1,6 +1,6 @@
 """HTTP client to the Cervix-VIA AI API — the dashboard's only way of
-talking to the backend, matching the sibling dashboards' `data_access.py`
-split: the UI process never imports the model, the database, or the FHIR
+talking to the backend: the UI process never imports the model, the
+database, or the FHIR
 builders directly, only this thin HTTP layer (project plan §6.2: "Dashboard
 — NiceGUI, calling the API over HTTP").
 """
@@ -132,7 +132,7 @@ def gradcam_url(image_id: str) -> str:
 
 
 def xai_panel_url(image_id: str) -> str:
-    """Multi-method (Grad-CAM++/Grad-CAM/Eigen-CAM) explainability panel —
+    """Multi-method (Grad-CAM++/Grad-CAM/HiResCAM/Eigen-CAM) explainability panel —
     see app/xai_panel.py's own docstring for what it shows and why its own
     displayed probability can differ slightly from the page's main result."""
     return f"{api_base_url()}/xai-panel/{image_id}"

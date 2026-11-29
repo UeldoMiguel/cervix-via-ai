@@ -1,15 +1,17 @@
 """Data Acquisition — images already acquired by the health unit's EMR.
 
-Same role as the sibling `cachoeirinha-regulation` dashboard's own
-`data_acquisition.py` (a landing zone for external sources feeding the
-interoperability layer), adapted here: this project has one real image
+A landing zone for external sources feeding the interoperability layer:
+this project has one real image
 source — the frozen demo library (app/demo_registry.py) standing in for a
 health unit's EMR/PACS-style software, which is where a real deployment's
 images would already live before ever reaching this system. This screen is
-deliberately read-only (no upload control): the model requires a
-precomputed ROI mask that only these images have (see
-ai/vendor/PROVENANCE.md) — accepting an arbitrary upload here would silently
-run the model off-distribution, so this MVP doesn't pretend to support one.
+deliberately read-only (no upload control): the API only classifies
+images in its fixed registry (app/demo_registry.py) — by id (POST /predict)
+or by the SHA-256 of uploaded bytes (POST /devices/captures) — so there is
+no path from the API to arbitrary files, and every image has its curated
+ROI mask for the XAI panel's out-of-ROI figures. The active `best` model
+classifies the full frame (no ROI crop); only the `baseline` model needs
+the precomputed ROI mask to classify at all (see ai/vendor/PROVENANCE.md).
 """
 from __future__ import annotations
 
@@ -42,8 +44,13 @@ def page() -> None:
             "Cancer Image Bank — the public VIA (\"after acetic acid\") "
             "subset the underlying model was trained and validated on "
             "(293 images, 196 patients; see data/demo/README.md for exactly "
-            "which twelve and why). Not an arbitrary-upload path — see "
-            "ai/vendor/PROVENANCE.md for why uploads aren't supported."
+            "which twelve and why). Not an arbitrary-upload path: the API "
+            "only accepts images from this fixed registry — by id (POST "
+            "/predict) or, when the device uploads the JPEG bytes (POST "
+            "/devices/captures), by matching their SHA-256 to a registered "
+            "image; anything else is rejected (422) and not stored. Each "
+            "registered image also has its curated cervix ROI mask, used by "
+            "the XAI panel to measure attention outside the cervix."
         ).classes("text-sm text-grey-6")
 
         with ui.row().classes("items-center gap-3"):
@@ -90,20 +97,24 @@ def page() -> None:
             "personal health data (LGPD Art. 5, II [1]; HIPAA PHI [2]) "
             "and would need access control and audit logging in production "
             "— this MVP has neither (see docs/privacy.md). No directly "
-            "identifying information (name, DOB, contact) is stored, only "
+            "identifying information (name, birth date, contact) is stored, only "
             "IARC's own pseudonymous case id."
         )
         footnote_refs([
             "Brasil. Lei nº 13.709, de 14 de agosto de 2018 (Lei Geral de "
             "Proteção de Dados Pessoais — LGPD). Diário Oficial da União.",
-            "U.S. Department of Health and Human Services (1996). Health "
-            "Insurance Portability and Accountability Act (HIPAA), "
-            "Privacy Rule, 45 C.F.R. Parts 160 and 164.",
+            "U.S. Department of Health and Human Services (2002). "
+            "Standards for Privacy of Individually Identifiable Health "
+            "Information (HIPAA Privacy Rule), 45 C.F.R. Parts 160 and 164.",
         ])
 
         images = api_client.demo_images()
         exams = api_client.list_examinations(limit=1000)
-        processed_ids = {e["image_id"] for e in exams}
+        # Only images in THIS archive count: Examination History keeps
+        # exams of the other model's demo set after a CERVIX_MODEL switch,
+        # which must not inflate "processed" or push "awaiting" below zero.
+        archive_ids = {img["image_id"] for img in images}
+        processed_ids = {e["image_id"] for e in exams} & archive_ids
 
         with kpi_grid():
             kpi("Images in EMR archive", "perm_media", str(len(images)))

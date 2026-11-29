@@ -100,7 +100,7 @@ def _slug(value: str) -> str:
 
 
 def build_patient(patient_id: str) -> dict[str, Any]:
-    """Minimal, pseudonymous Patient — no name, DOB, or national id (§17)."""
+    """Minimal, pseudonymous Patient — no name, birth date, or national id (§17)."""
     return {
         "resourceType": "Patient",
         "id": _slug(patient_id),
@@ -196,7 +196,12 @@ def build_observation(record: ExaminationRecord) -> dict[str, Any]:
                 },
             },
         ],
-        "method": {"text": f"AI-assisted image analysis — model {record.model_version}"},
+        "method": {"text": (
+            f"AI-assisted image analysis — EfficientNet-B4 classifier, model "
+            f"{record.model_version}; explained by Grad-CAM++, Grad-CAM, "
+            "HiResCAM and Eigen-CAM (class-agnostic control) with consensus "
+            "and MERGE"
+        )},
         "note": [
             {
                 "text": (
@@ -230,7 +235,12 @@ def build_media(record: ExaminationRecord) -> dict[str, Any]:
             "url": f"/images/{record.image_id}",
             "title": f"{record.image_id}.jpg (VIA, after acetic acid)",
         },
-        "note": [{"text": "Grad-CAM++ explainability overlay available at GET /gradcam/{image_id}"}],
+        "note": [{"text": (
+            f"Explainability: acetowhite-epithelium overlay at GET "
+            f"/gradcam/{record.image_id}; multi-method XAI panel (Grad-CAM++, "
+            f"Grad-CAM, HiResCAM, Eigen-CAM, consensus and MERGE) at GET "
+            f"/xai-panel/{record.image_id}"
+        )}],
     }
 
 
@@ -268,7 +278,7 @@ def build_dicom_media(record: ExaminationRecord) -> dict[str, Any]:
             {
                 "text": (
                     "Generated on demand from the archive JPEG — Secondary "
-                    "Capture (SOP Class 1.2.840.10008.5.1.4.1.1.7), not a "
+                    "Capture (Service-Object Pair (SOP) Class 1.2.840.10008.5.1.4.1.1.7), not a "
                     "device-native DICOM acquisition. See "
                     "docs/architecture.md, 'DICOM'."
                 )
@@ -295,9 +305,13 @@ def build_diagnostic_report(record: ExaminationRecord) -> dict[str, Any]:
         "result": [{"reference": f"Observation/observation-{record.exam_id}"}],
         "media": [
             {
-                "comment": "Grad-CAM++ explainability overlay",
+                "comment": "Original VIA image (JPEG)",
                 "link": {"reference": f"Media/media-{record.exam_id}"},
-            }
+            },
+            {
+                "comment": "DICOM Secondary Capture (converted from the JPEG)",
+                "link": {"reference": f"Media/media-dicom-{record.exam_id}"},
+            },
         ],
         "conclusion": (
             f"AI-assisted assessment: {_LABEL_TEXT[record.prediction_label]}. "

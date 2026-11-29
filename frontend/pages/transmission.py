@@ -1,19 +1,20 @@
-"""Transmission — send exam data + images, encoded as a JSON HL7 FHIR
-Bundle, over REST to the gynecologist/pathologist's EHR.
+"""Transmission — exam data + images, encoded as a JSON HL7 FHIR Bundle,
+made available over REST to the gynecologist/pathologist's EHR (pull model:
+the receiver retrieves the Bundle with GET; nothing is pushed to another
+server).
 
-Same role as the sibling `cachoeirinha-regulation` dashboard's own
-`rnds.py` (build a FHIR Bundle, transmit it, log it), adapted here — and one
-real difference: `rnds.py` explicitly does NOT make a real network call
-("no real network call — see rnds_service.py"). This screen does: "Transmit"
-below performs a real HTTP GET against this deployment's own running API
+Builds a FHIR Bundle, transmits it and logs it, with a real network call:
+"Transmit" below performs a real HTTP GET against this deployment's own
+running API
 (GET /fhir/examinations/{exam_id}), and the log table is built from what
 that call actually returned, not a fabricated ack.
 
 Imaging-format honesty note (see app/fhir/builders.py's own docstring):
-images travel as a FHIR `Media` resource with `contentType: image/jpeg`, a
-URL the receiving system fetches — not a DICOM `ImagingStudy`. Building a
-real DICOM series was out of scope for the MVP (project plan §9); this
-screen says so rather than silently mislabeling the JPEG as DICOM.
+the image travels as two FHIR `Media` resources — `image/jpeg` (the
+acquisition format) and `application/dicom` (a DICOM Secondary Capture
+converted on demand, see app/dicom_convert.py), both URLs the receiving
+system fetches — not a DICOM `ImagingStudy`. Building a real DICOM series
+was out of scope for the MVP (project plan §9).
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from nicegui import ui
 from .. import api_client, pipeline_state
 from ..config import api_base_url
 from ..layout import montar_layout
-from ..widgets import footnote_refs, kpi, kpi_grid, pipeline_strip, pipeline_tag, privacy_note
+from ..widgets import footnote_refs, kpi, kpi_grid, local_time, pipeline_strip, pipeline_tag, privacy_note
 
 _LOG: list[dict] = []  # in-memory, this process only — no transmission-log table in the MVP
 
@@ -63,10 +64,16 @@ def page() -> None:
         pipeline_tag("Step 4 of 6 — Send to specialist")
         ui.label(
             f"Endpoint: {api_base_url()}/fhir/examinations/{{exam_id}} — a real "
-            "HTTP GET against this deployment's own API. Payload: a FHIR R4 "
-            "`collection` Bundle, JSON-encoded, containing Patient / Device / "
-            "Encounter / Observation / DiagnosticReport / Media resources for "
-            "one exam — this project's interoperability layer."
+            "HTTP GET against this deployment's own API. Exchange model: "
+            "pull — the specialist's EHR retrieves the Bundle over REST; this "
+            "page performs that same GET as the receiver would, and nothing "
+            "is pushed to another FHIR server (a real receiver, e.g. a HAPI "
+            "FHIR server, is future work). Payload: a FHIR R4 `collection` "
+            "Bundle, JSON-encoded, containing Patient / Device / Encounter / "
+            "Observation / DiagnosticReport and two Media resources (the "
+            "original JPEG and its DICOM Secondary Capture) for one exam; the "
+            "DiagnosticReport links both images — this project's "
+            "interoperability layer."
         ).classes("text-sm text-grey-6")
 
         # One row per image, kept only if that image's own newest exam is
@@ -82,7 +89,7 @@ def page() -> None:
             kpi("Exams available to transmit", "dataset", str(len(exams)))
             c_sent = kpi("Transmitted this session", "cloud_done", str(len(_LOG)))
             c_last = kpi("Last transmission", "schedule",
-                         _LOG[-1]["when"][:16].replace("T", " ") if _LOG else "—")
+                         local_time(_LOG[-1]["when"]) if _LOG else "—")
 
         with ui.card().classes("cva-card w-full p-4 gap-2"):
             ui.label("Transmit one examination").classes("font-semibold")
@@ -99,7 +106,7 @@ def page() -> None:
             # revisit — see _LOG and _LAST_BUNDLE's own module docstrings
             # for why this can't just be a plain local starting at "".
             out = ui.label(
-                f'Transmitted · HTTP {_LOG[-1]["http_status"]} · '
+                f'Retrieved by receiver · HTTP {_LOG[-1]["http_status"]} · '
                 f'{_LOG[-1]["resource_count"]} FHIR resource(s)'
                 if _LOG else ""
             ).classes("text-sm")
@@ -107,9 +114,12 @@ def page() -> None:
         with ui.card().classes("cva-card w-full p-4 gap-2"):
             ui.label("Transmit all examinations").classes("font-semibold")
             ui.label(
-                f"Sends the same real GET /fhir/examinations/{{exam_id}} request "
-                "for every one of the exams captured so far, one at a time — "
-                "not a single batch call, since the API has no bulk endpoint."
+                f"Runs the same real GET /fhir/examinations/{{exam_id}} request "
+                "for every exam in the list above — the most recent exam of "
+                "each image that is still pending specialist review (exams "
+                "already reviewed, and older captures of the same image, are "
+                "not included) — one at a time, not a single batch call, "
+                "since the API has no bulk endpoint."
             ).classes("text-xs text-grey-6")
             with ui.row().classes("items-center gap-3 flex-wrap"):
                 send_all_btn = ui.button(
@@ -123,10 +133,10 @@ def page() -> None:
             language="json",
         ).classes("w-full").style("max-height:40vh;overflow:auto")
 
-        ui.label("Transmission log (this session)").classes("text-lg font-semibold mt-2")
+        ui.label("Transmission log — Bundles retrieved by the receiver (this session)").classes("text-lg font-semibold mt-2")
         table = ui.table(
             columns=[
-                {"name": "when", "label": "When (UTC)", "field": "when", "align": "left"},
+                {"name": "when", "label": "When (local time)", "field": "when_local", "align": "left"},
                 {"name": "exam_id", "label": "Exam id", "field": "exam_id", "align": "left"},
                 {"name": "patient_id", "label": "Patient", "field": "patient_id", "align": "left"},
                 {"name": "resource_count", "label": "Resources", "field": "resource_count"},
@@ -147,7 +157,8 @@ def page() -> None:
             bundle = response.json()
             _LAST_BUNDLE = bundle
             entry = {
-                "when": datetime.now(timezone.utc).isoformat(),
+                "when": (now_utc := datetime.now(timezone.utc).isoformat()),
+                "when_local": local_time(now_utc, seconds=True),
                 "exam_id": exam_id,
                 "patient_id": next((e["patient_id"] for e in exams if e["exam_id"] == exam_id), "?"),
                 "resource_count": len(bundle.get("entry", [])),
@@ -157,7 +168,7 @@ def page() -> None:
             table.rows = list(reversed(_LOG))
             table.update()
             c_sent.set_text(str(len(_LOG)))
-            c_last.set_text(entry["when"][:16].replace("T", " "))
+            c_last.set_text(local_time(entry["when"]))
             # Was truncated to 6000 chars — cut the DICOM Media entry and
             # DiagnosticReport off screen once the Bundle grew a second
             # Media resource (build_dicom_media). Bundles here top out
@@ -192,10 +203,10 @@ def page() -> None:
                 entry = _transmit_one(exam_id)
                 await _flash_transmission_stage()
                 out.set_text(
-                    f'Transmitted · HTTP {entry["http_status"]} · '
+                    f'Retrieved by receiver · HTTP {entry["http_status"]} · '
                     f'{entry["resource_count"]} FHIR resource(s)'
                 )
-                ui.notify("Bundle transmitted via REST.", type="positive")
+                ui.notify("Bundle retrieved via REST (GET).", type="positive")
             except Exception as exc:  # noqa: BLE001
                 out.set_text(f"Transmission failed: {exc}")
                 ui.notify(f"Transmission failed: {exc}", type="negative")
@@ -245,7 +256,10 @@ def page() -> None:
                 "image as a real DICOM Secondary Capture, converted on "
                 "demand (see DICOM Conversion). Still no DICOM "
                 "ImagingStudy — there's no DICOM series, only one converted "
-                "image — see app/fhir/builders.py."
+                "image — see app/fhir/builders.py. Limitation: the DICOM link "
+                "is per image, not per exam — it always serves the DICOM of "
+                "that image's most recent capture, so for an older exam of the "
+                "same image it points to the newer capture's DICOM."
             ).classes("text-sm")
         with ui.column().classes("cva-banner w-full gap-1 px-3 py-2"):
             with ui.row().classes("items-center gap-2"):
@@ -310,9 +324,18 @@ def page() -> None:
         privacy_note(
             "Privacy (LGPD/HIPAA): this Bundle includes a Patient resource "
             "for a real patient from the public IARC dataset — transmitting "
-            "it in production would require TLS and authenticated endpoints "
-            "(LGPD Art. 46; HIPAA Security Rule). This MVP's API has "
+            "it in production would require Transport Layer Security (TLS) and authenticated endpoints "
+            "(LGPD Art. 46 [1]; HIPAA Security Rule [2]). This MVP's API has "
             "neither (see docs/privacy.md, 'Access control'). No directly "
-            "identifying information (name, DOB, contact) is transmitted — "
+            "identifying information (name, birth date, contact) is transmitted — "
             "only IARC's own pseudonymous case id."
         )
+        footnote_refs([
+            "Brasil. Lei nº 13.709, de 14 de agosto de 2018 (Lei Geral de "
+            "Proteção de Dados Pessoais — LGPD), Art. 46. Diário Oficial da "
+            "União.",
+            "U.S. Department of Health and Human Services (2003). Security "
+            "Standards for the Protection of Electronic Protected Health "
+            "Information (HIPAA Security Rule), 45 C.F.R. Part 164, "
+            "Subpart C.",
+        ])

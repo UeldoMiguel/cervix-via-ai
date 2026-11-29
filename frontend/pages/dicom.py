@@ -14,8 +14,8 @@ of what Transmission actually sends, not only a standalone demo here.
 Honesty note: this project's images are stored and served as plain JPEG
 (see `transmission.py`'s own imaging-format note and
 `app/fhir/builders.py`) — there is no device-native DICOM anywhere in this
-system. What this screen shows is a genuine, spec-valid DICOM file (a
-Secondary Capture, SOP Class `1.2.840.10008.5.1.4.1.1.7` — the correct real
+system. What this screen shows is a genuine DICOM file (a
+Secondary Capture, Service-Object Pair (SOP) Class `1.2.840.10008.5.1.4.1.1.7` — the correct real
 DICOM class for "a photographic image converted into DICOM", not a
 scanner/MRI/CT native acquisition), built live from the JPEG's own pixel
 data. It's real DICOM, produced by a real conversion — just not a capture
@@ -135,10 +135,13 @@ _STEPS: list[tuple[str, str, str]] = [
     (
         "badge",
         "3. Build the DICOM dataset",
-        "pydicom builds a File Meta group (SOP Class = Secondary Capture "
-        "Image Storage, a fresh SOP/Study/Series Instance UID via "
-        "generate_uid(), Explicit VR Little Endian transfer syntax) plus "
-        "the Patient/Study/Series/Image modules — inside the API "
+        "pydicom builds a File Meta group (Service-Object Pair (SOP) Class = Secondary Capture "
+        "Image Storage, Explicit VR Little Endian, UTF-8 character set "
+        "ISO_IR 192) plus the Patient/Study/Series/Image modules. The "
+        "Service-Object Pair (SOP)/Study/Series Instance Unique Identifiers (UIDs) are derived from the image id and "
+        "its capture time, so the download, these tags, the preview and "
+        "the FHIR Media link all describe the same object; the study is "
+        "dated at capture, the content at conversion. Runs inside the API "
         "(app/dicom_convert.py), not this dashboard process.",
     ),
     (
@@ -157,7 +160,9 @@ _STEPS: list[tuple[str, str, str]] = [
         "references as a second Media resource (see Transmission). The API "
         "also reads those exact bytes back with dcmread() and re-decodes "
         "pixel_array (GET /dicom/{image_id}/preview), so what you see "
-        "below is proof the file is valid — not just a claim.",
+        "below shows the file reads back and decodes pixel-identical — a "
+        "round-trip check, not a full DICOM Information Object Definition (IOD) validation (e.g. "
+        "dciodvfy), which has not been run.",
     ),
 ]
 
@@ -193,14 +198,14 @@ def page() -> None:
         pipeline_tag("Step 3 of 6 — DICOM Conversion")
         ui.label(
             "This system does use DICOM — pick an archive image below and "
-            "it is converted, live, into a real, spec-valid DICOM file, "
+            "it is converted, live, into a real DICOM file, "
             "then attached to the exam's FHIR Bundle (see Transmission) as "
             "a second Media resource, not just a standalone demo. What's "
             "still true: acquisition itself has no device-native DICOM "
             "output (see Transmission's imaging-format note) — no scanner "
             "or colposcope in this pipeline ever produces DICOM on its "
             "own, so every DICOM file here is this conversion's output, a "
-            "Secondary Capture (SOP Class 1.2.840.10008.5.1.4.1.1.7) — the "
+            "Secondary Capture (Service-Object Pair (SOP) Class 1.2.840.10008.5.1.4.1.1.7) — the "
             "correct DICOM class for \"a photographic image converted into "
             "DICOM\", not a claim that the imaging device produced it "
             "natively."
@@ -220,12 +225,14 @@ def page() -> None:
             footnote_refs([
                 "NEMA PS3.3-2023. Digital Imaging and Communications in "
                 "Medicine (DICOM), Part 3: Information Object Definitions "
-                "— Secondary Capture Image IOD.",
+                "— Secondary Capture Image Information Object Definition (IOD).",
             ])
         privacy_note(
             "Privacy (LGPD/HIPAA): DICOM's Patient module (PatientID, "
-            "PatientName) is exactly the kind of field LGPD (Art. 5, II) "
-            "and HIPAA class as protected health information. This screen "
+            "PatientName) is exactly the kind of field LGPD classes as "
+            "sensitive personal data (\"dado pessoal sensível\", Art. 5, "
+            "II, and Art. 11) and HIPAA as protected health information "
+            "when linked to an individual. This screen "
             "only ever writes the pseudonymous demo case id into those "
             "fields, never a real identity — see docs/privacy.md."
         )

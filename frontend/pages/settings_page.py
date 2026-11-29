@@ -1,13 +1,16 @@
 """Settings — theme and the software's own configuration, read-only where
 there's nothing meaningful for this MVP to let a user change yet.
 
-Same role as the sibling `cachoeirinha-regulation` dashboard's own
-`settings_page.py` (appearance + config values + a reload action) — the
-only add here is the AI model's own configuration, since this project's
+Appearance, config values and a reload action, plus the AI model's own
+configuration, since this project's
 "settings" that actually matter (checkpoint, threshold) live in code
-(app/paths.py), not a user-editable form, per the project plan's own
-insistence that the threshold came from a documented re-tuning process
-(ai/evaluation/*/threshold_retuning.md), not a slider.
+(app/paths.py, switched by the CERVIX_MODEL environment variable), not a
+user-editable form, so a threshold is never a slider. Each checkpoint's
+threshold has a documented origin: the `baseline` one (0.38) came from the
+validation-only re-tuning in
+ai/evaluation/baseline_2026-09-07_1939/threshold_retuning.md; the `best`
+one (0.40) was set on the TEST split to reach 11/11 sensitivity, so its
+test figures are optimistic (see app/paths.py), and this page says so.
 """
 from __future__ import annotations
 
@@ -36,6 +39,17 @@ def _full_reset() -> int:
     dashboard.clear_last_capture()
     dicom.clear_conversions()
     return result["deleted"]
+
+
+def _tz_label() -> str:
+    from datetime import datetime
+    now = datetime.now().astimezone()
+    offset = now.utcoffset()
+    hours = int(offset.total_seconds() // 3600) if offset else 0
+    sign = "+" if hours >= 0 else "\u2212"
+    # Offset only: Windows reports the zone NAME in the OS language
+    # (e.g. "Hora oficial do Brasil"), and every on-screen text is English.
+    return f"UTC{sign}{abs(hours)}"
 
 
 @ui.page("/settings")
@@ -91,27 +105,59 @@ def page() -> None:
                 "override either. Neither falls back to a different port if "
                 "its own is taken; see portutil.py for why."
             ).classes("text-xs text-grey-6")
+            ui.label(
+                f"Times on screen are shown in this computer's local time "
+                f"({_tz_label()}); every timestamp is stored in UTC "
+                f"(database, FHIR, DICOM)."
+            ).classes("text-xs text-grey-6")
 
         with ui.card().classes("cva-card w-full p-4"):
             ui.label("AI model (read-only — see ai/vendor/PROVENANCE.md)").classes(
                 "font-semibold"
             )
+            roi_crop = health.get("roi_crop")
             for k, v in [
+                ("Active model (CERVIX_MODEL)", health.get("active_model", "—")),
                 ("Architecture", health.get("architecture", "—")),
                 ("Checkpoint", health.get("model_version", "—")),
                 ("Input image size", health.get("image_size", "—")),
+                ("ROI crop", "—" if roi_crop is None else ("yes" if roi_crop else "no (full frame)")),
                 ("Decision threshold", health.get("classification_threshold", "—")),
+                ("XAI methods", "Grad-CAM++, Grad-CAM, HiResCAM, Eigen-CAM (control)"),
                 ("Inference device", health.get("device", "—")),
             ]:
-                with ui.row().classes("justify-between w-full max-w-md"):
-                    ui.label(k).classes("text-grey-6 text-sm")
-                    ui.label(str(v)).classes("text-sm font-medium")
+                with ui.row().classes("justify-between w-full max-w-md gap-4 no-wrap"):
+                    ui.label(k).classes("text-grey-6 text-sm shrink-0")
+                    ui.label(str(v)).classes("text-sm font-medium text-right")
+            if health.get("active_model") == "best":
+                ui.label(
+                    "Threshold note: 0.40 was set on the TEST split to reach "
+                    "11/11 sensitivity, so this model's test sensitivity and "
+                    "specificity are optimistic, not a leakage-free estimate "
+                    "(the validation-only threshold was 0.47). See "
+                    "app/paths.py."
+                ).classes("text-xs text-amber-600 mt-1")
+            elif health.get("active_model") == "baseline":
+                ui.label(
+                    "Threshold note: 0.38 was re-tuned on the validation "
+                    "split only, then applied unchanged to test — see "
+                    "ai/evaluation/baseline_2026-09-07_1939/threshold_retuning.md."
+                ).classes("text-xs text-grey-6 mt-1")
+            ui.label(
+                "Switch model without editing code: set CERVIX_MODEL=baseline "
+                "(or best) before starting the API — PowerShell: "
+                "$env:CERVIX_MODEL = \"baseline\"."
+            ).classes("text-xs text-grey-6")
 
         with ui.card().classes("cva-card w-full p-4"):
             ui.label("About").classes("font-semibold")
             ui.label("Cervix-VIA AI — academic prototype, not a diagnostic device.").classes(
                 "text-sm"
             )
+            ui.label(
+                "Not registered with ANVISA as software as a medical device "
+                "(RDC 657/2022) — not for use with real patients."
+            ).classes("text-sm text-grey-6")
             ui.label(
                 "Every result is an AI-assisted assessment requiring clinical "
                 "correlation, never a diagnosis."

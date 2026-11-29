@@ -1,9 +1,6 @@
 """Shared UI widgets so every page lays its KPIs out the same way.
 
-Same as the sibling `cachoeirinha-regulation` dashboard's `widgets.py`
-(`kpi`, `kpi_grid`) — reused verbatim (just `.cva-card` instead of
-`.cr-card`), per the project plan's instruction to mimic that project's
-already-built pages.
+`kpi`, `kpi_grid` and the other small building blocks every page shares.
 """
 from __future__ import annotations
 
@@ -148,6 +145,22 @@ def privacy_note(text: str) -> None:
     with ui.row().classes("cva-privacy w-full items-center gap-2 px-3 py-2"):
         ui.icon("privacy_tip", size="20px").classes("text-[#1565C0]")
         ui.label(text).classes("text-sm")
+
+
+def local_time(iso: str | None, *, seconds: bool = False) -> str:
+    """Display form of a stored timestamp. Every timestamp is STORED in UTC
+    (ISO 8601, see repository.py / simulator.py); screens show it in this
+    machine's local time zone (e.g. America/Sao_Paulo, UTC-3), not UTC."""
+    if not iso:
+        return "—"
+    from datetime import datetime, timezone
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return iso
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone().strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M")
 
 
 def footnote_refs(refs: list[str]) -> None:

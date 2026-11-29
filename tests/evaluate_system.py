@@ -1,12 +1,11 @@
 """Three-tier system evaluation (project plan §19) — actually measures
-against a live API instance rather than estimating. Produces
-docs/evaluation-report.md.
+against a live API instance rather than estimating. Writes
+outputs/evaluation_report.json (docs/evaluation-report.md quotes it).
 
 Level 1 (Machine Learning) is NOT re-measured here — it already lives in
-ai/evaluation/baseline_2026-09-07_1939/ and threshold_retuning.md, and this
-script only quotes those real numbers, since they come from `predict_loader`
-over the actual train/val/test split, which this script has no reason to
-reproduce.
+ai/evaluation/<active model>/ (evaluation_metrics.json + the per-case test
+predictions), and this script only quotes those real numbers, computing the
+operating point at the ACTIVE threshold from the stored case predictions.
 
 Level 2 (Software/API) and Level 3 (Healthcare workflow) ARE measured live
 here: this script starts no server of its own — run the API first
@@ -30,10 +29,13 @@ import requests
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from app.paths import CLASSIFICATION_THRESHOLD  # noqa: E402
+from app.paths import ACTIVE_MODEL, CHECKPOINT_PATH, CLASSIFICATION_THRESHOLD  # noqa: E402
 
 API_URL = "http://127.0.0.1:8085"
-DEMO_IDS = ["AAFQ5", "AABI3", "AAHL3", "AAIY2"]  # 2 high-grade + 2 negative, all in app/demo_registry.py
+#: 2 high-grade + 2 negative per active model's demo set (app/demo_registry.py)
+DEMO_IDS = (["AABY1", "AABV3", "AAIR2", "AAAV0"] if ACTIVE_MODEL == "best"
+            else ["AAFQ5", "AABI3", "AAHL3", "AAIY2"])
+EVAL_DIRS = {"best": "best_2026-09-27_2242", "baseline": "baseline_2026-09-07_1939"}
 REPETITIONS = 3
 
 
@@ -144,24 +146,38 @@ def measure_level3(level2: dict) -> dict:
 
 
 def level1_from_disk() -> dict:
-    path = REPO_ROOT / "ai" / "evaluation" / "baseline_2026-09-07_1939" / "evaluation_metrics.json"
-    data = json.loads(path.read_text())
+    folder = REPO_ROOT / "ai" / "evaluation" / EVAL_DIRS[ACTIVE_MODEL]
+    path = folder / "evaluation_metrics.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
     test_case = data["test"]["case_level"]
-    return {
+    out = {
         "source": str(path.relative_to(REPO_ROOT)),
-        "checkpoint": "best_model_2026-09-07_1939",
+        "active_model": ACTIVE_MODEL,
+        "checkpoint": CHECKPOINT_PATH.stem,
         "split": "test (case level, n=%d)" % test_case["n"],
         "roc_auc": test_case["roc_auc"],
         "average_precision": test_case["average_precision"],
         "brier_score": test_case["brier_score"],
-        "note": (
-            "Sensitivity/specificity at the checkpoint's own saved threshold "
-            f"({test_case['threshold']:.2f}) are NOT the operating point this "
-            f"system uses — see threshold_retuning.md. This system uses "
-            f"threshold={CLASSIFICATION_THRESHOLD}, giving test sensitivity "
-            "0.909 / specificity 0.579 (see docs/model-card.md)."
-        ),
+        "checkpoint_saved_threshold": round(test_case["threshold"], 2),
+        "operating_threshold": CLASSIFICATION_THRESHOLD,
     }
+    preds = folder / "test_case_predictions.csv"
+    if preds.exists():
+        import csv
+        rows = list(csv.DictReader(preds.open(encoding="utf-8")))
+        y = [int(r["target"]) for r in rows]
+        p = [float(r["probability_high_grade_or_cancer"]) for r in rows]
+        tp = sum(1 for a, b in zip(y, p) if a == 1 and b >= CLASSIFICATION_THRESHOLD)
+        tn = sum(1 for a, b in zip(y, p) if a == 0 and b < CLASSIFICATION_THRESHOLD)
+        pos, neg = sum(y), len(y) - sum(y)
+        out["operating_point"] = {
+            "sensitivity": f"{tp}/{pos} = {tp / pos:.3f}",
+            "specificity": f"{tn}/{neg} = {tn / neg:.3f}",
+        }
+    out["note"] = ("See ai/evaluation/%s/ for how the operating threshold was "
+                   "chosen (best: set on the test split, so its test figures "
+                   "are optimistic; baseline: validation only)." % EVAL_DIRS[ACTIVE_MODEL])
+    return out
 
 
 def main() -> None:

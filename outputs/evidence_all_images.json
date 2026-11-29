@@ -1,0 +1,64 @@
+{
+  "model": "best",
+  "checkpoint": "best_model_2026-09-27_2242.pt",
+  "threshold": 0.4,
+  "manifest": "manifest.csv",
+  "n_images": 293,
+  "n_patients": 196,
+  "all": {
+    "roc_auc": 0.8932210899424015,
+    "sensitivity_recall": 0.9864864864864865,
+    "specificity": 0.639344262295082,
+    "tp": 73,
+    "fn": 1,
+    "tn": 78,
+    "fp": 44,
+    "n": 196,
+    "ci95": {
+      "roc_auc": [
+        0.8472319984006474,
+        0.9350021543799981
+      ],
+      "sensitivity_recall": [
+        0.953125,
+        1.0
+      ],
+      "specificity": [
+        0.5511612647256302,
+        0.7244151546274107
+      ]
+    }
+  },
+  "by_split": {
+    "test": {
+      "roc_auc": 0.9138755980861244,
+      "sensitivity_recall": 1.0,
+      "specificity": 0.631578947368421,
+      "tp": 11,
+      "fn": 0,
+      "tn": 12,
+      "fp": 7,
+      "n": 30
+    },
+    "train": {
+      "roc_auc": 0.9065610859728507,
+      "sensitivity_recall": 0.9807692307692307,
+      "specificity": 0.6823529411764706,
+      "tp": 51,
+      "fn": 1,
+      "tn": 58,
+      "fp": 27,
+      "n": 137
+    },
+    "val": {
+      "roc_auc": 0.8434343434343434,
+      "sensitivity_recall": 1.0,
+      "specificity": 0.4444444444444444,
+      "tp": 11,
+      "fn": 0,
+      "tn": 8,
+      "fp": 10,
+      "n": 29
+    }
+  }
+}

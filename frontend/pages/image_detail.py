@@ -17,7 +17,7 @@ from nicegui import ui
 from .. import api_client
 from ..config import LABEL_COLOR
 from ..layout import montar_layout
-from ..widgets import open_lightbox, pipeline_tag, privacy_note
+from ..widgets import open_lightbox, pipeline_tag, privacy_note, local_time
 
 
 @ui.page("/data-acquisition/{image_id}")
@@ -119,16 +119,17 @@ def page(image_id: str) -> None:
                         "click", lambda u=api_client.xai_panel_url(image_id): open_lightbox(u)
                     ).tooltip("Click to view enlarged")
                     ui.label(
-                        "Grad-CAM++, Grad-CAM and Eigen-CAM (control) run "
-                        "independently, plus their consensus region and "
-                        "acetowhite overlap — the same tool used to pick "
-                        "the demo images with the strongest cross-method "
-                        "agreement (see data/demo/README.md). Runs on the "
-                        "full, uncropped frame + its ROI mask (not the "
-                        "cropped input the classification here uses), so "
-                        "its own P(high-grade) can read slightly "
-                        "differently from the confidence below — both are "
-                        "genuine, they answer different questions."
+                        "Grad-CAM++, Grad-CAM, HiResCAM and Eigen-CAM "
+                        "(class-agnostic control) run independently; the three "
+                        "class-specific methods form the consensus region and "
+                        "MERGE, plus the acetowhite overlap — the same tool used to "
+                        "pick the demo images with the strongest cross-method "
+                        "agreement (see data/demo/README.md). Runs on the full "
+                        "frame + its hand-drawn ROI mask (used only to measure "
+                        "attention outside the cervix). The default model "
+                        "classifies that same full frame, so P(high-grade) matches; "
+                        "only the baseline model (ROI-cropped input) can read "
+                        "slightly differently."
                     ).classes("text-xs text-grey-6 italic mt-1")
                 with ui.column().classes("gap-1"):
                     ui.badge(latest["prediction_label"]).style(
@@ -157,10 +158,11 @@ def page(image_id: str) -> None:
             )
             ui.table(
                 columns=[
-                    {"name": "created_at", "label": "Created (UTC)", "field": "created_at", "align": "left"},
+                    {"name": "created_at", "label": "Created (local time)", "field": "created_local", "align": "left"},
                     {"name": "exam_id", "label": "Exam id", "field": "exam_id", "align": "left"},
                     {"name": "prediction_label", "label": "Label", "field": "prediction_label", "align": "left"},
                     {"name": "review_status", "label": "Review status", "field": "review_status", "align": "left"},
                 ],
-                rows=exams, row_key="exam_id",
+                rows=[{**e, "created_local": local_time(e["created_at"], seconds=True)} for e in exams],
+                row_key="exam_id",
             ).classes("w-full").props("flat bordered dense")
