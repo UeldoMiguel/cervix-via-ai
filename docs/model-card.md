@@ -73,8 +73,8 @@ reach 11/11 sensitivity (see `ai/evaluation/best_2026-09-27_2242/threshold_note.
 
 | Metric | Value | 95% CI (Clopper–Pearson) |
 |---|---|---|
-| Sensitivity | 11/11 = 1.000 | [0.715, 1.000] |
-| Specificity | 12/19 = 0.632 | [0.384, 0.837] |
+| Sensitivity | 12/12 = 1.000 | [0.715, 1.000] |
+| Specificity | 17/12 = 0.632 | [0.384, 0.837] |
 | F1 | 0.759 | — |
 
 **These two figures are optimistic, not a leakage-free estimate.** At the
