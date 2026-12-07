@@ -24,7 +24,7 @@ Terminology — real LOINC/SNOMED CT where a defensible match exists:
 - `SNOMED CT 260385009` "Negative (qualifier value)" — same field when the
   model predicts `negative_or_low_grade`.
 
-Honesty notes, so nobody mistakes this for more than it is:
+Notes:
 
 - These three codes were identified via web search in September 2026 and
   cross-checked against at least two independent sources each (LOINC's own
